@@ -1,0 +1,24 @@
+# Data and model weights
+data/
+dataset/
+models/
+outputs/
+*.pt
+*.pth
+*.npy
+
+# Results and logs
+benchmark/
+results/
+figures/
+*.log
+*.csv
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.ipynb_checkpoints/
+
+# OS
+.DS_Store
