@@ -1,7 +1,6 @@
-# Generative Bayesian Filtering
+# Generative Bayesian Filtering 
 
 We propose Generative Bayesian Filtering (GBF), a filtering framework that utilizes pretrained conditional generative model as observations model. Technique details could be refered as: 
-
 
 The repository contains:
 - `1_gaussian_mixture/` — CVAE vs. discriminative baseline on a synthetic Gaussian-mixture case study.
@@ -53,7 +52,7 @@ Generative_Bayesian_Filtering/
 └── 5_ecg/                                  # Section 5.2: MIT-BIH heartbeat classification (AAMI, 5 classes)
     ├── data_load.py                        # download MIT-BIH via kagglehub
     ├── data_check.py                       # sanity-check raw records
-    ├── dataset_generation.py               # beat segmentation → train/test .pt + transition matrix
+    ├── dataset_generation.py               # beat segmentation → train/test .pt + transition matrix estimation
     ├── plot_beat_samples.py                # original vs. CVAE-generated beats per class
     ├── method/                             # GBF + baselines (1-D Conv backbone)
     ├── benchmark_run.py
