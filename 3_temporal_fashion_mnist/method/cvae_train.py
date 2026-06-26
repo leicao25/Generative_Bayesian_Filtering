@@ -1,3 +1,5 @@
+"""Train conditional VAE."""
+
 import os
 
 import torch

@@ -1,29 +1,11 @@
-"""
-MIT-BIH Arrhythmia Dataset → AAMI beat-level sequences (ANSI/AAMI EC57).
-
-Patient-level split: 80% records → train, 20% records → test (no mixing).
-Each beat is a 280-sample raw ECG segment centred at the R-peak annotation
-(99 samples before + 181 samples after, at 360 Hz) on the MLII channel.
-
-Output
-------
-data/mitbih_train.pt  and  data/mitbih_test.pt
-Each .pt file is a dict with keys:
-  beats       FloatTensor  [num_beats, 280]   raw ADC signal (unfiltered)
-  labels      LongTensor   [num_beats]        AAMI class index
-  records     list[int]    record IDs in this split
-  T           DoubleTensor [5, 5]             empirical row-stochastic transition matrix
-  class_names list[str]    ['N','S','V','F','Q']
-
-AAMI class index: 0=N  1=S  2=V  3=F  4=Q
-"""
+"""Build MIT-BIH AAMI beat-level train/test sequences."""
 
 from pathlib import Path
 import random
 import numpy as np
 import pandas as pd
 
-# ── AAMI beat-type mapping (ANSI/AAMI EC57) ──────────────────────────────────
+
 AAMI_MAP: dict[str, int] = {
     # N – normal & bundle-branch-block beats
     'N': 0, 'L': 0, 'R': 0, 'e': 0, 'j': 0,
@@ -39,14 +21,14 @@ AAMI_MAP: dict[str, int] = {
 CLASS_NAMES = ['N', 'S', 'V', 'F', 'Q']
 NUM_CLASSES  = 5
 
-# ── Dataset constants ─────────────────────────────────────────────────────────
+
 DATA_ROOT    = Path("./data")
 DATASET_ROOT = Path("./dataset")
 RANDOM_SEED  = 66
 FS          = 360           # MIT-BIH sampling rate (Hz)
 BEFORE      = 99            # samples before R-peak annotation
 AFTER       = 181           # samples after  R-peak annotation
-WINDOW_LEN  = BEFORE + AFTER  # 280 samples ≈ 0.78 s
+WINDOW_LEN  = BEFORE + AFTER
 TRAIN_RATIO = 0.8
 
 ALL_RECORDS = sorted([
@@ -58,8 +40,6 @@ ALL_RECORDS = sorted([
     228, 230, 231, 232, 233, 234,
 ])
 
-
-# ── I/O helpers ───────────────────────────────────────────────────────────────
 
 def parse_annotations(record_id: int) -> list[tuple[int, int]]:
     """Read annotation file → list of (sample_index, aami_class) for AAMI beats only."""
@@ -95,8 +75,6 @@ def extract_record_beats(record_id: int) -> tuple[np.ndarray, np.ndarray]:
     )
 
 
-# ── Greedy balanced patient-level split ──────────────────────────────────────
-
 def _record_tm_counts(labels: np.ndarray) -> np.ndarray:
     T = np.zeros((NUM_CLASSES, NUM_CLASSES), dtype=np.float64)
     for a, b in zip(labels[:-1], labels[1:]):
@@ -116,14 +94,7 @@ def greedy_balanced_split(
     train_ratio: float,
     seed: int,
 ) -> tuple[list[int], list[int]]:
-    """
-    Greedily assign records to test to minimise ||T_train - T_test||_F.
-
-    Each step, the record whose move to test reduces the Frobenius distance
-    between the two normalised transition matrices the most is transferred.
-    Running transition-count matrices are updated incrementally (O(K²) per
-    candidate) so the whole search is fast regardless of beat count.
-    """
+    """Greedily split records into train and test sets."""
     rng = random.Random(seed)
 
     # Pre-compute per-record raw transition count matrices
@@ -163,8 +134,6 @@ def greedy_balanced_split(
     return sorted(train), sorted(test)
 
 
-# ── Transition matrix ─────────────────────────────────────────────────────────
-
 def compute_empirical_tm(label_sequences: list[np.ndarray]) -> np.ndarray:
     """Accumulate beat-to-beat transition counts across records, then row-normalise."""
     T = np.zeros((NUM_CLASSES, NUM_CLASSES), dtype=np.float64)
@@ -175,8 +144,6 @@ def compute_empirical_tm(label_sequences: list[np.ndarray]) -> np.ndarray:
     row_sums[row_sums == 0] = 1.0
     return T / row_sums
 
-
-# ── Pretty-print helpers ──────────────────────────────────────────────────────
 
 def print_distribution(labels: np.ndarray, split: str) -> None:
     total = len(labels)
@@ -194,10 +161,7 @@ def print_transition_matrix(T: np.ndarray, split: str) -> None:
         print(f"  {name}   [ {row} ]")
 
 
-# ── Main ──────────────────────────────────────────────────────────────────────
-
 if __name__ == "__main__":
-    # ── Load all records once (avoid double-reading during split) ────────────
     print("Loading all records ...")
     all_beats:  dict[int, np.ndarray] = {}
     all_labels: dict[int, np.ndarray] = {}
@@ -207,7 +171,6 @@ if __name__ == "__main__":
         all_labels[rec] = l
         print(f"  {rec}: {len(l):,} beats")
 
-    # ── Greedy balanced patient-level split ──────────────────────────────────
     print("\nRunning greedy split (minimising ||T_train - T_test||_F) ...")
     train_records, test_records = greedy_balanced_split(
         ALL_RECORDS, all_labels, TRAIN_RATIO, RANDOM_SEED
@@ -249,21 +212,18 @@ if __name__ == "__main__":
         all_l = np.concatenate([all_labels[r] for r in records], axis=0)
         return all_b, all_l
 
-    # ── Train split ──────────────────────────────────────────────────────────
     train_label_parts = [all_labels[r] for r in train_records]
     T_train           = compute_empirical_tm(train_label_parts)
     train_beats, train_labels = save_split_npz(
         train_records, T_train, DATASET_ROOT / "mitbih_train.npz"
     )
 
-    # ── Test split ───────────────────────────────────────────────────────────
     test_label_parts = [all_labels[r] for r in test_records]
     T_test           = compute_empirical_tm(test_label_parts)
     test_beats, test_labels = save_split_npz(
         test_records, T_test, DATASET_ROOT / "mitbih_test.npz"
     )
 
-    # ── Summary ──────────────────────────────────────────────────────────────
     print_distribution(train_labels, "Train")
     print_distribution(test_labels,  "Test")
     print_transition_matrix(T_train, "Train")

@@ -1,32 +1,4 @@
-"""
-Kalman filter classifier for MIT-BIH AAMI beat sequences — no neural network.
-
-Each ECG beat is a 280-sample z-score-normalised observation  y_t ∈ ℝ^280.
-The hidden state x_t ∈ ℝ^5 is a class-belief vector (one entry per AAMI class).
-
-State-space model
------------------
-  x_t = A^T x_{t-1} + w_t      w ~ N(0, Q)      (Markov class dynamics)
-  y_t = H  x_t       + v_t      v ~ N(0, σ² I)   (beat observation)
-
-Parameters estimated from training records only
------------------------------------------------
-  H  (280×5)  class-conditional mean beats      — one column per AAMI class
-  σ²          mean within-class beat variance
-  A  (5×5)    transition matrix via LS:  min‖Z_curr A − Z_next‖_F
-  Q  (5×5)    process noise:  Cov(z_{t+1} − A^T z_t) over all train transitions
-
-Efficient Kalman update (Woodbury / information form)
------------------------------------------------------
-  K = (P⁻¹ + (1/σ²) HᵀH)⁻¹ Hᵀ / σ²     (only 5×5 inverses, no 280×280)
-
-One Kalman sequence = one patient record.
-
-Usage
------
-    python kalman.py
-    python kalman.py --noise-std 0.1
-"""
+"""Kalman filter baseline for temporal sequences."""
 
 import argparse
 import os
@@ -46,8 +18,6 @@ NUM_CLASSES  = 5
 DEFAULT_TRAIN = "dataset/mitbih_train.npz"
 DEFAULT_TEST  = "dataset/mitbih_test.npz"
 
-
-# ── Data loading ──────────────────────────────────────────────────────────────
 
 def load_npz_sequences(
     npz_path: str,
@@ -94,17 +64,12 @@ def load_npz_sequences(
     return flat_beats, flat_labels, seq_beats, seq_labels, records
 
 
-# ── Parameter estimation ──────────────────────────────────────────────────────
-
 def estimate_H_and_sigma2(
     flat_beats: np.ndarray,
     flat_labels: np.ndarray,
     num_classes: int,
 ) -> tuple[np.ndarray, float]:
-    """
-    H (280 × num_classes): class-conditional mean beats (one column per class).
-    σ²: mean within-class beat variance (scalar observation noise).
-    """
+    """Estimate observation matrix and observation noise variance."""
     obs_dim = flat_beats.shape[1]
     H = np.zeros((obs_dim, num_classes), dtype=np.float64)
     for c in range(num_classes):
@@ -120,13 +85,7 @@ def estimate_A_least_squares(
     seq_labels: list[np.ndarray],
     num_classes: int,
 ) -> np.ndarray:
-    """
-    Estimate A (num_classes × num_classes) via Frobenius least squares.
-
-    Stack all consecutive-beat pairs as one-hot rows Z_curr, Z_next
-    and solve  min_A ‖Z_curr A − Z_next‖_F  (normal-equation solution).
-    Rows for states that never appear as a transition origin → uniform 1/C.
-    """
+    """Estimate transition matrix from training label sequences."""
     rows_curr, rows_next = [], []
     for seq in seq_labels:
         s = np.asarray(seq, dtype=np.int64)
@@ -155,12 +114,7 @@ def estimate_Q_full(
     A: np.ndarray,
     eps: float = 1e-8,
 ) -> np.ndarray:
-    """
-    Process noise covariance Q (C×C) from training label-transition residuals.
-
-    Residual r = z_{t+1} − A^T z_t  where z_t is the one-hot of the true label.
-    Q = Cov(r) over all consecutive pairs, symmetrised and ridge-regularised.
-    """
+    """Estimate process noise covariance from label-transition residuals."""
     C = A.shape[0]
     residuals = []
     for seq in seq_labels:
@@ -179,8 +133,6 @@ def estimate_Q_full(
     return Q
 
 
-# ── Kalman filter ─────────────────────────────────────────────────────────────
-
 def kalman_filter_sequence(
     beats_seq: np.ndarray,
     A: np.ndarray,
@@ -191,15 +143,7 @@ def kalman_filter_sequence(
     P0: np.ndarray,
     ridge: float = 1e-10,
 ) -> np.ndarray:
-    """
-    Run Kalman filter on one record's beat sequence.
-
-    Uses the Woodbury / information form so each step only inverts a C×C matrix:
-      K = (P⁻¹ + (1/σ²) HᵀH)⁻¹ Hᵀ / σ²
-
-    beats_seq : (T, 280)
-    Returns   : (T, C)   raw state vectors (before softmax)
-    """
+    """Run Kalman filter on one beat sequence."""
     T = beats_seq.shape[0]
     C = A.shape[0]
     I_c       = np.eye(C)
@@ -225,8 +169,6 @@ def kalman_filter_sequence(
 
     return states                               # (T, C)
 
-
-# ── Per-class F1 ──────────────────────────────────────────────────────────────
 
 def print_per_class_f1(
     preds: np.ndarray,
@@ -257,8 +199,6 @@ def print_per_class_f1(
     print(f"  Weighted F1 : {weighted_f1:.4f}")
     return per_class, macro_f1, weighted_f1
 
-
-# ── Confusion matrix ──────────────────────────────────────────────────────────
 
 def plot_confusion_matrix(
     preds: np.ndarray,
@@ -301,8 +241,6 @@ def plot_confusion_matrix(
     print(f"Confusion matrix saved → {save_path}")
 
 
-# ── Main ──────────────────────────────────────────────────────────────────────
-
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Kalman filter classifier (no NN) — all parameters from training data"
@@ -315,7 +253,6 @@ def main() -> None:
                         help="Ridge added to P_prior before inversion (numerical stability).")
     args = parser.parse_args()
 
-    # ── Estimate all parameters from training data (always clean) ─────────────
     print("Loading training data ...")
     flat_beats, flat_labels, _, seq_labels, train_records = load_npz_sequences(
         args.train_data, noise_std=0.0
@@ -332,7 +269,6 @@ def main() -> None:
     print(f"  A (estimated):\n{np.round(A, 4)}")
     print(f"  Q (estimated):\n{np.round(Q, 6)}")
 
-    # ── Load test sequences ───────────────────────────────────────────────────
     print("\nLoading test data ...")
     _, _, seq_beats_test, seq_labels_test, test_records = load_npz_sequences(
         args.data, noise_std=args.noise_std
@@ -341,7 +277,6 @@ def main() -> None:
     if args.noise_std > 0:
         print(f"  Noise std     : {args.noise_std}")
 
-    # ── Run Kalman filter (one sequence per record) ───────────────────────────
     x0 = np.ones(NUM_CLASSES,  dtype=np.float64) / NUM_CLASSES
     P0 = np.eye(NUM_CLASSES,   dtype=np.float64) * 0.1
 
@@ -359,7 +294,6 @@ def main() -> None:
         all_labels_list.append(labels_seq)
         print(f"  Record {rec:3d}  ({len(labels_seq):,} beats)  done  [{idx+1}/{len(test_records)}]")
 
-    # ── Aggregate and compute metrics ─────────────────────────────────────────
     all_states_np = np.concatenate(all_states_list, axis=0)    # (N_total, 5)
     all_labels_np = np.concatenate(all_labels_list, axis=0)    # (N_total,)
 

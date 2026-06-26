@@ -1,13 +1,4 @@
-"""
-plot_posterior.py — overlay CVAE and CNN predictions on a single figure.
-
-Pre-requisites (run in this order before plot_posterior.py):
-    python cvae_classifier.py   # writes figure/label_prediction_softmax_stats.npz
-    python cnn_classifier.py    # writes figure/label_cnn_prediction_softmax.npz
-
-Usage:
-    python plot_posterior.py [--no-plot]
-"""
+"""Overlay CVAE and CNN posterior predictions."""
 from __future__ import annotations
 
 import argparse
@@ -26,7 +17,7 @@ from cvae_classifier import (
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 
-# ── per-class styling ──────────────────────────────────────────────────────────
+
 # class-0: green family  |  class-1: blue family
 CVAE_STYLE = (
     dict(face="#7CB342", edge="#33691E", err="#689F38"),   # c0
@@ -48,7 +39,7 @@ def load_cnn(path: Path):
 
 
 def analytic_at(xs: np.ndarray) -> np.ndarray:
-    """Return analytic posterior P(y=k|x) evaluated at each point in xs. Shape (n, 2)."""
+    """Return analytic posterior probabilities at each x. Shape (n, 2)."""
     d0 = np.exp(-0.5 * ((xs - MU0) / SIG0) ** 2) / (SIG0 * np.sqrt(2 * np.pi))
     d1 = np.exp(-0.5 * ((xs - MU1) / SIG1) ** 2) / (SIG1 * np.sqrt(2 * np.pi))
     s  = d0 + d1
@@ -100,14 +91,12 @@ def plot_compare(
     fig.patch.set_alpha(0)
     ax.set_facecolor("none")
 
-    # ── ground truth: thick solid lines ─────────────────────────────────────
     ax.plot(xg, p0, color=LINE_CLASS_COLOR[0], lw=2.8, linestyle="-")
     ax.plot(xg, p1, color=LINE_CLASS_COLOR[1], lw=2.8, linestyle="-")
 
     ax.grid(axis="both", linestyle="--", linewidth=0.7, alpha=0.42)
     ax.set_axisbelow(True)
 
-    # ── CVAE predictions (mean line + shaded band) ───────────────────────────
     legend_handles: list = []
     legend_labels: list = []
     for k in range(class_size):
@@ -121,7 +110,6 @@ def plot_compare(
         )
         legend_labels.append(rf"$P_{{\mathrm{{CVAE}}}}(y={k}\mid x)$")
 
-    # ── CNN predictions (mean line + shaded band across seeds) ───────────────
     for k in range(class_size):
         color = LINE_CLASS_COLOR[k % len(LINE_CLASS_COLOR)]
         lo = np.clip(prob_cnn[:, k] - yerr_cnn[:, k], 0.0, 1.0)

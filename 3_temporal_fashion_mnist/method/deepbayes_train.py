@@ -1,15 +1,4 @@
-"""
-DeepBayes GBZ (model F) .
-
-GBZ-F trains a conditional VAE with an auxiliary p(y|z) head:
-  Encoder  : q(z | x, y)  -- CNN on x, conditioned on one-hot y
-  Decoder  : p(x | z)     -- deconvolutional generator
-  Classifier head: p(y | z) -- MLP on z → logit_y
-
-Training ELBO:
-  L = E_q[ log p(x|z) + log p(y|z) ] - KL(q(z|x,y) || p(z))
-
-"""
+"""Train DeepBayes GBZ model."""
 import os
 
 import torch
@@ -21,18 +10,11 @@ from torch.utils.data import DataLoader
 from cvae_train import TemporalMNISTDataset, one_hot
 
 
-# ---------------------------------------------------------------------------
 # Model
-# ---------------------------------------------------------------------------
+
 
 class GBZ(nn.Module):
-    """
-    GBZ model F (fully supervised variant).
-
-    Encoder q(z|x,y):  CNN(x) → features, then FC([features, y]) → (mu, logvar)
-    Decoder p(x|z):    FC + deconv → x_recon  (same arch as CVAE decoder)
-    p(y|z) head:       FC(z) → logit_y
-    """
+    """DeepBayes GBZ model."""
     def __init__(self, class_size=4, latent_size=64, dim_h=256,
                  img_channels=1, img_size=28):
         super().__init__()
@@ -51,7 +33,7 @@ class GBZ(nn.Module):
         self.enc_flatten   = nn.Flatten()
         self.enc_fc_fea    = nn.Linear(128 * 4 * 4, dim_h)
 
-        # --- Encoder MLP: [features, y] → (mu, logvar) ---
+        # Encoder MLP head
         self.enc_fc_mu     = nn.Linear(dim_h + class_size, latent_size)
         self.enc_fc_logvar = nn.Linear(dim_h + class_size, latent_size)
 
@@ -78,17 +60,17 @@ class GBZ(nn.Module):
         return self.enc_fc_mu(fea_c), self.enc_fc_logvar(fea_c)
 
     def decode(self, z):
-        """z: (N, latent_size) → (N,1,28,28)"""
+        """Decode latent vector to image."""
         h = self.elu(self.dec_fc(z))
         h = self.dec_unflatten(h)
         h = self.elu(self.dec_deconv1(h))
         h = self.elu(self.dec_deconv2(h))
         h = self.dec_deconv3(h)
-        h = h[:, :, 2:30, 2:30]  # crop 32→28
+        h = h[:, :, 2:30, 2:30]
         return torch.sigmoid(h)
 
     def pyz(self, z):
-        """z → logit_y  (N, class_size)"""
+        """Classification head from latent vector."""
         h = self.elu(self.pyz_fc1(z))
         return self.pyz_fc2(h)
 
@@ -104,23 +86,19 @@ class GBZ(nn.Module):
         return recon_x, logit_y, mu, logvar
 
 
-# ---------------------------------------------------------------------------
 # Loss
-# ---------------------------------------------------------------------------
+
 
 def loss_function(recon_x, x, logit_y, y_idx, mu, logvar, beta=1.0):
-    """
-    -ELBO = MSE(recon, x) + CE(logit_y, y) + beta * KL
-    """
+    """GBZ training loss for one batch."""
     mse = F.mse_loss(recon_x.view(-1, 784), x.view(-1, 784), reduction='sum')
     ce  = F.cross_entropy(logit_y, y_idx, reduction='sum')
     kld = -0.5 * torch.sum(1 + logvar - mu.pow(2) - logvar.exp())
     return mse + ce + beta * kld
 
 
-# ---------------------------------------------------------------------------
 # Main
-# ---------------------------------------------------------------------------
+
 
 def main():
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")

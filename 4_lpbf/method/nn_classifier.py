@@ -1,3 +1,5 @@
+"""Evaluate trained 3D CNN on LPBF test data."""
+
 from __future__ import annotations
 
 import argparse

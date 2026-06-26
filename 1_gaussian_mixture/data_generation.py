@@ -1,3 +1,5 @@
+"""Generate two-class Gaussian mixture data."""
+
 import argparse
 from pathlib import Path
 
@@ -17,11 +19,7 @@ MU1, SIGMA1 = 4.0, 1.5
 
 def no_overlap_quantiles(mu0: float, sigma0: float,
                          mu1: float, sigma1: float) -> tuple[float, float, float, float]:
-    """Return (q0_low, q0_high, q1_low, q1_high) so class 0 and class 1 don't overlap.
-
-    Finds the decision boundary x* where N(x|mu0,sigma0) = N(x|mu1,sigma1) and lying
-    between the two means, then converts it to the corresponding quantile for each class.
-    """
+    """Return quantile bounds so the two classes do not overlap."""
     if np.isclose(sigma0, sigma1):
         threshold = (mu0 + mu1) / 2.0
     else:
@@ -35,17 +33,14 @@ def no_overlap_quantiles(mu0: float, sigma0: float,
         threshold = float(between[0])
 
     print(f"decision threshold: {threshold:.6f}")
-    q0_high = float(norm.cdf((threshold - mu0) / sigma0))   # P(X < threshold | class 0)
-    q1_low  = float(norm.cdf((threshold - mu1) / sigma1))   # P(X < threshold | class 1)
+    q0_high = float(norm.cdf((threshold - mu0) / sigma0))
+    q1_low  = float(norm.cdf((threshold - mu1) / sigma1))
     return 0.0, q0_high, q1_low, 1.0
 
 
 def generate_class_data(mu: float, sigma: float, q_low: float, q_high: float,
                         n: int, seed: int | None = None) -> np.ndarray:
-    """Sample n points from N(mu, sigma²) restricted to [q_low, q_high] quantile range.
-
-    q_low=0.0 and q_high=1.0 gives an unconstrained Gaussian.
-    """
+    """Sample from a Gaussian restricted to a quantile range."""
     if not (0.0 <= q_low < q_high <= 1.0):
         raise ValueError(f"Need 0 <= q_low < q_high <= 1, got [{q_low}, {q_high}]")
     a = norm.ppf(q_low)   # -inf when q_low == 0

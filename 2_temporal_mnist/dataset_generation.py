@@ -1,3 +1,5 @@
+"""Build temporal MNIST train/test sequences."""
+
 from torchvision import datasets, transforms
 from pathlib import Path
 import torch
@@ -19,7 +21,6 @@ for digit in range(4):
     print(f"  Digit {digit}: {count}")
 
 
-
 ####dataset generation
 DIGITS = [0, 1, 2, 3]
 NUM_STATES = 4
@@ -29,11 +30,6 @@ NUM_TEST_SEQ = 8
 DATA_ROOT = Path("./data")
 RANDOM_SEED = 42
 
-# Doubly stochastic matrix (row sums = col sums = 1) with fixed diagonal.
-# Uniform stationary distribution π = [1/4, 1/4, 1/4, 1/4] is guaranteed
-# because col sums = 1 forces balanced inflow/outflow per state.
-# Off-diagonal values are the minimum-variance symmetric solution to the
-# transportation constraints imposed by the fixed escape rates [0.08, 0.05, 0.10, 0.09].
 A = torch.tensor(
         [
             [ 23/25,   1/60,    2/75,  11/300],

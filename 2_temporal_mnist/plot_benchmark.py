@@ -1,14 +1,5 @@
 #!/usr/bin/env python3
-"""
-plot_benchmark.py – plot Accuracy and Coverage (@75%) only, matching
-benchmark_summary.py styling (colors, markers, legend, layout).
-
-Usage
------
-    python plot_benchmark.py
-    python plot_benchmark.py --in-dir benchmark
-    python plot_benchmark.py --methods nn gbf kalman
-"""
+"""Plot accuracy and coverage from benchmark results."""
 
 import argparse
 import os

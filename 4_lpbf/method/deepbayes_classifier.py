@@ -1,9 +1,4 @@
-"""
-DeepBayes GBZ Bayes classifier on LPBF test set.
-
-For each class c, estimate ELBO with K importance samples from q(z|x, y_c).
-Predict: y* = argmax_c ELBO_c(x)
-"""
+"""DeepBayes GBZ Bayes classifier."""
 
 from __future__ import annotations
 

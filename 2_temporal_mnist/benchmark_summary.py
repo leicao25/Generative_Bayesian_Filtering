@@ -1,17 +1,5 @@
 #!/usr/bin/env python3
-"""
-benchmark_summary.py – read per-method CSV files produced by benchmark_run.py,
-generate a summary table (mean ± std) and a four-panel figure.
-
-By default, every method that has a readable `<name>.csv` in the folder is included
-(summary / aggregate CSVs written by this script are skipped).
-
-Usage
------
-    python benchmark_summary.py                  # all method CSVs under benchmark/
-    python benchmark_summary.py --in-dir mydir   # custom folder
-    python benchmark_summary.py --methods nn gbf kalman  # subset only
-"""
+"""Summarize benchmark CSV files into tables and figures."""
 
 import argparse
 import csv
@@ -65,9 +53,8 @@ def sort_method_entries(entries: list) -> list:
     return sorted(entries, key=key)
 
 
-# ─────────────────────────────────────────────────────────────────────────────
 # I/O helpers
-# ─────────────────────────────────────────────────────────────────────────────
+
 
 def load_method_csv(path: str) -> list:
     """Return list of row dicts from a method CSV file."""
@@ -124,9 +111,8 @@ def load_all(in_dir: str, selected: set) -> tuple:
     return all_rows, found_names, noise_levels
 
 
-# ─────────────────────────────────────────────────────────────────────────────
 # Summary computation
-# ─────────────────────────────────────────────────────────────────────────────
+
 
 def build_summary(all_rows: list, method_names: list,
                   noise_levels: list) -> list:
@@ -151,9 +137,8 @@ def build_summary(all_rows: list, method_names: list,
     return summary_rows
 
 
-# ─────────────────────────────────────────────────────────────────────────────
 # Output
-# ─────────────────────────────────────────────────────────────────────────────
+
 
 def save_summary_csv(summary_rows: list, path: str):
     fields = ["method", "flip_ratio", "n_runs"] + [
@@ -249,9 +234,8 @@ def plot_summary(summary_rows: list, method_names: list,
     print(f"Figure saved      → {save_path}")
 
 
-# ─────────────────────────────────────────────────────────────────────────────
 # Main
-# ─────────────────────────────────────────────────────────────────────────────
+
 
 def main():
     parser = argparse.ArgumentParser(

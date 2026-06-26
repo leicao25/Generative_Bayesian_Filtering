@@ -1,21 +1,4 @@
-"""
-Bellos et al. (2021) Scientific Reports — **HMM-T** style temporal refinement (this repo).
-
-Fixed pipeline (temporal MNIST):
-  - Observations: **CNN argmax** per frame.
-  - Emission **O**: row-normalized **confusion on test** (default: same path as ``--data``),
-    Bellos: CNN **testing** confusion vs ground truth.
-  - Transition **T**: **empirical** from **training** label sequences (Bellos uses domain matrix S1).
-  - Initial **π**: uniform over classes.
-  - Decode: **Viterbi** only.
-  - Metrics for ``benchmark_run``: **one-hot Viterbi** labels (Bellos reports IoU; Brier/ECE/coverage are extras).
-
-Does **not** implement HMM-TC (confidence-binned observations).
-
-Usage:
-    python hmmnn_classifier.py
-    python hmmnn_classifier.py --noise-std 0.2
-"""
+"""HMM-T baseline: CNN observations with Viterbi decoding."""
 
 import argparse
 import os
@@ -86,7 +69,7 @@ def compute_confusion(model, data_path, device, num_classes, noise_std=0.0, batc
 
 
 def normalize_rows(matrix):
-    """Row-normalize to P(CNN pred col | hidden row)."""
+    """Row-normalize a confusion matrix into an emission matrix."""
     m = matrix.astype(np.float64)
     row_sums = m.sum(axis=1, keepdims=True)
     np.maximum(row_sums, 1e-12, out=row_sums)
@@ -94,7 +77,7 @@ def normalize_rows(matrix):
 
 
 def viterbi(obs_seq, log_A, log_B, log_pi):
-    """log_A[i,j]=log P(j|i), log_B[i,k]=log P(obs=k|hidden=i)."""
+    """Prepare log transition and emission matrices for Viterbi."""
     T = len(obs_seq)
     N = log_A.shape[0]
 

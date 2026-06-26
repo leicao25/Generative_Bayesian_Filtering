@@ -1,3 +1,5 @@
+"""Train conditional VAE on LPBF volumes."""
+
 from __future__ import annotations
 
 import argparse

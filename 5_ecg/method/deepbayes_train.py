@@ -1,20 +1,4 @@
-"""
-DeepBayes GBZ (model F) adapted for MIT-BIH / AAMI ECG beat classification.
-
-GBZ-F trains a conditional VAE with an auxiliary p(y|z) classification head:
-  Encoder  : q(z | x, y)  — 1D-CNN on x (280-sample beat) conditioned on one-hot y
-  Decoder  : p(x | z)     — 1D-deconv generator  (unconditional; no class input)
-  Class head: p(y | z)    — MLP(z) → logit_y
-
-Training ELBO:
-  L = E_q[ log p(x|z) + log p(y|z) ] - KL( q(z|x,y) || p(z) )
-
-Encoder spatial summary (MaxPool ×3):
-  (B,  1, 280) → (B, 32, 140) → (B, 64, 70) → (B, 128, 35) → flatten 4480
-
-Decoder (ConvTranspose, k=4,s=2,p=1 doubles length):
-  (B, 128, 35) → (B, 64, 70) → (B, 32, 140) → (B, 1, 280)
-"""
+"""Train DeepBayes GBZ model."""
 
 import argparse
 import os
@@ -35,16 +19,8 @@ from scale_train import one_hot
 CLASS_COLORS = ['#2196F3', '#4CAF50', '#F44336', '#FF9800', '#9C27B0']
 
 
-# ── Model ─────────────────────────────────────────────────────────────────────
-
 class GBZ(nn.Module):
-    """
-    GBZ model F for 1-D ECG beats (signal_len=280, 5 AAMI classes).
-
-    q(z|x,y) : Conv1D feature extractor  +  FC([features, y_onehot]) → (μ, logσ²)
-    p(x|z)   : FC + ConvTranspose1D  → x̂ ∈ ℝ^280  (no sigmoid; z-score target)
-    p(y|z)   : MLP  → logit_y ∈ ℝ^class_size
-    """
+    """DeepBayes GBZ model F for 1-D ECG beats."""
 
     def __init__(self, class_size: int = NUM_CLASSES, latent_size: int = 64,
                  dim_h: int = 256, signal_len: int = 280):
@@ -53,7 +29,6 @@ class GBZ(nn.Module):
         self.latent_size = latent_size
         self.signal_len  = signal_len
 
-        # ── Encoder CNN ───────────────────────────────────────────────────────
         self.enc_conv = nn.Sequential(
             nn.Conv1d(1, 32, kernel_size=7, padding=3),     # (B, 32, 280)
             nn.BatchNorm1d(32), nn.ELU(inplace=True),
@@ -68,13 +43,10 @@ class GBZ(nn.Module):
         self.enc_flat   = nn.Flatten()                       # (B, 4480)
         self.enc_fc_fea = nn.Linear(128 * 35, dim_h)
 
-        # ── Encoder head: [features ‖ y_onehot] → (μ, logσ²) ────────────────
         self.enc_fc_mu     = nn.Linear(dim_h + class_size, latent_size)
         self.enc_fc_logvar = nn.Linear(dim_h + class_size, latent_size)
 
-        # ── Decoder p(x|z) ────────────────────────────────────────────────────
         self.dec_fc = nn.Linear(latent_size, 128 * 35)
-        # ConvTranspose1d  k=4, s=2, p=1 doubles length: 35→70→140→280
         self.dec_deconv = nn.Sequential(
             nn.ConvTranspose1d(128, 64, kernel_size=4, stride=2, padding=1),  # 70
             nn.BatchNorm1d(64), nn.ELU(inplace=True),
@@ -83,7 +55,6 @@ class GBZ(nn.Module):
             nn.ConvTranspose1d(32,  1, kernel_size=4, stride=2, padding=1),   # 280
         )
 
-        # ── Classification head p(y|z) ────────────────────────────────────────
         self.pyz = nn.Sequential(
             nn.Linear(latent_size, dim_h),
             nn.ELU(inplace=True),
@@ -97,7 +68,7 @@ class GBZ(nn.Module):
         return self.enc_fc_mu(fea_c), self.enc_fc_logvar(fea_c)
 
     def decode(self, z: torch.Tensor) -> torch.Tensor:
-        """z: (N, latent_size) → (N, 1, 280)"""
+        """Decode latent vector to beat waveform."""
         h = F.elu(self.dec_fc(z)).view(-1, 128, 35)
         return self.dec_deconv(h)
 
@@ -113,16 +84,11 @@ class GBZ(nn.Module):
         return recon_x, logit_y, mu, logvar
 
 
-# ── Loss ──────────────────────────────────────────────────────────────────────
-
 def loss_function(recon_x: torch.Tensor, x: torch.Tensor,
                   logit_y: torch.Tensor, y_idx: torch.Tensor,
                   mu: torch.Tensor, logvar: torch.Tensor,
                   beta: float = 1.0) -> torch.Tensor:
-    """
-    -ELBO = MSE(recon, x)  +  CE(logit_y, y)  +  beta * KL
-    x and recon_x : (B, 1, 280)
-    """
+    """GBZ training loss for one batch."""
     mse = F.mse_loss(recon_x.view(-1, 280), x.view(-1, 280), reduction='sum')
     ce  = F.cross_entropy(logit_y, y_idx, reduction='sum')
     kld = -0.5 * torch.sum(1 + logvar - mu.pow(2) - logvar.exp())
@@ -143,12 +109,10 @@ def eval_loss(model: GBZ, loader: DataLoader,
     return total / len(loader.dataset)
 
 
-# ── Reconstruction visualisation ──────────────────────────────────────────────
-
 def save_reconstruction(model: GBZ, loader: DataLoader,
                         device: torch.device, epoch: int,
                         out_dir: str, n_ex: int = 3) -> None:
-    """Collect n_ex beats per class, reconstruct with deterministic z=μ, plot as grid."""
+    """Collect sample beats per class and plot reconstructions."""
     model.eval()
     class_beats: dict[int, list[torch.Tensor]] = {}
     with torch.no_grad():
@@ -219,8 +183,6 @@ def save_reconstruction(model: GBZ, loader: DataLoader,
     plt.close(fig)
     print(f"  Reconstruction saved → {path}")
 
-
-# ── Main ──────────────────────────────────────────────────────────────────────
 
 def main() -> None:
     parser = argparse.ArgumentParser(

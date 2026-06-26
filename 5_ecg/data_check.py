@@ -1,12 +1,4 @@
-"""
-Visualise random beat examples for each AAMI class (N, S, V, F, Q).
-Also prints train/test class distributions and empirical transition matrices.
-
-Outputs
--------
-  dataset/beat_samples.png   — beat waveform grid (train split)
-  stdout                     — per-class percentages and 5×5 transition matrices
-"""
+"""Visualize ECG beat samples and class statistics."""
 
 from pathlib import Path
 import random

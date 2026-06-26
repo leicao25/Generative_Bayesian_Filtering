@@ -1,3 +1,5 @@
+"""CVAE Bayes classifier."""
+
 import argparse
 import os
 from pathlib import Path
@@ -18,7 +20,6 @@ DEFAULT_X_VALUES = [-1.0, 2.5, 4.0]
 FIG_DIR = SCRIPT_DIR / "figure"
 FIG_DIR.mkdir(parents=True, exist_ok=True)
 
-# Analytic two-Gaussian reference (match data_generation.py if you change data)
 MU0, SIG0 = 1.0, 1.5
 MU1, SIG1 = 4.0, 1.5
 RANGE_X_REF = 5.0
@@ -29,8 +30,7 @@ INFER_PALETTE = (
     dict(marker_face="#7CB342", marker_edge="#33691E", err="#689F38"),
     dict(marker_face="#42A5F5", marker_edge="#0D47A1", err="#1976D2"),
 )
-LINE_CLASS_COLOR = ("#689F38", "#1976D2")  # analytic P(y=k|x), matches greens / blues above
-
+LINE_CLASS_COLOR = ("#689F38", "#1976D2")
 
 def load_model(model_path, latent_size, class_size, device, hidden=64):
     model = CVAE1D(latent_size=latent_size, class_size=class_size, hidden=hidden).to(device)
@@ -79,13 +79,12 @@ def classification(model, data, device, n_sample=20, steps=200, infer_lr=1e-1, z
         normalized_pseudolabels = F.softmax(pseudolabel_logits, dim=1)
         recon_batch = model.decode(z, normalized_pseudolabels)
         mse = F.mse_loss(recon_batch, repeated_data, reduction="mean")
-        z_reg1 = 0.5 * (z**2).mean() #||z||^2
-
+        z_reg1 = 0.5 * (z**2).mean()
         z_mean_per_dim = z.mean(dim=0)
         z_var_per_dim = z.var(dim=0, unbiased=False)
-        z_reg2 = ((z_mean_per_dim**2).mean() + ((z_var_per_dim-1)**2).mean())#(mu_z**2)+ ((var_z-1)**2)
+        z_reg2 = ((z_mean_per_dim**2).mean() + ((z_var_per_dim-1)**2).mean())
 
-        z_reg3 = (z_mean_per_dim**2+z_var_per_dim**2-1+torch.log(z_var_per_dim**2)).mean()#(mu_z**2+var_z**2-1+log(var_z**2)).mean()
+        z_reg3 = (z_mean_per_dim**2+z_var_per_dim**2-1+torch.log(z_var_per_dim**2)).mean()
 
         z_reg = z_reg1
         loss = mse + z_prior_lambda * z_reg 
@@ -108,7 +107,7 @@ def classification(model, data, device, n_sample=20, steps=200, infer_lr=1e-1, z
 
 
 def analytic_posterior_grid(mu0, sig0, mu1, sig1, range_x, n=500):
-    """Equal priors: P(y=k|x) proportional to N(x|mu_k, sig_k^2)."""
+    """Compute equal-prior analytic posterior on a grid."""
     xg = np.linspace(min(mu0, mu1) - range_x, max(mu0, mu1) + range_x, n)
     d0 = np.exp(-0.5 * ((xg - mu0) / sig0) ** 2) / (sig0 * np.sqrt(2 * np.pi))
     d1 = np.exp(-0.5 * ((xg - mu1) / sig1) ** 2) / (sig1 * np.sqrt(2 * np.pi))
@@ -121,10 +120,7 @@ def analytic_posterior_grid(mu0, sig0, mu1, sig1, range_x, n=500):
 def plot_infer_c_and_reference(
     xs, mean_c_np, var_c_np, mu0, sig0, mu1, sig1, range_x
 ):
-    """
-    Analytic posterior vs inferred softmax: mean marker + error bar ± σ across n_sample.
-    mean_c_np, var_c_np: (n_x, class_size).
-    """
+    """Plot analytic posterior against inferred class probabilities."""
     xg, p0, p1 = analytic_posterior_grid(mu0, sig0, mu1, sig1, range_x)
 
     xs_arr = np.asarray(xs, dtype=float)

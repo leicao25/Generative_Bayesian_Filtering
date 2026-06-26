@@ -1,3 +1,5 @@
+"""Visualize LPBF CVAE reconstructions and samples."""
+
 from __future__ import annotations
 
 import argparse

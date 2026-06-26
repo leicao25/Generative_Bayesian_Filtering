@@ -1,24 +1,4 @@
-"""
-1D MLP classifier for scalar x -> P(y=0), P(y=1).
-Trains --n-seeds independent models (different weight-init seeds) and reports
-mean ± std predictions across seeds, matching the error-bar format of cvae_classifier.py.
-
-Outputs
--------
-figure/label_cnn_prediction.png/.pdf   — errorbar plot vs analytic posterior
-figure/cnn1d_gaussian_training_loss.png/.pdf — mean ± std loss curves
-figure/label_cnn_prediction_softmax.npz
-    xs          (n_x,)
-    prob_cnn    (n_x, class_size)   mean across seeds  [backward-compat key]
-    mean_c      (n_x, class_size)   same as prob_cnn
-    var_c       (n_x, class_size)   variance across seeds
-    all_probs   (n_seeds, n_x, class_size)
-models/cnn1d_gaussian_seed{s}_best.pt  — best-val checkpoint per seed
-
-If all seed checkpoints exist, main() loads them and skips training.
-Use --retrain to force a full retrain.
-models/cnn1d_gaussian_loss_history.npz — per-seed loss arrays
-"""
+"""Train and evaluate 1D MLP classifier on Gaussian mixture data."""
 from __future__ import annotations
 
 import argparse
@@ -48,8 +28,6 @@ from cvae_classifier import (
 SCRIPT_DIR = Path(__file__).resolve().parent
 MODEL_DIR = SCRIPT_DIR / "models"
 
-
-# ── model ─────────────────────────────────────────────────────────────────────
 
 def cross_entropy_with_onehot(logits: torch.Tensor, target_one_hot: torch.Tensor) -> torch.Tensor:
     log_p = F.log_softmax(logits, dim=1)
@@ -102,8 +80,6 @@ def predict_from_checkpoint(
     print(f"  [seed {seed}] loaded checkpoint -> {ckpt_path}")
     return predict_probs(model, device, xs)
 
-
-# ── single-seed training ───────────────────────────────────────────────────────
 
 def train_one_seed(
     seed: int,
@@ -170,8 +146,6 @@ def train_one_seed(
     prob_np = predict_probs(model, device, xs)
     return prob_np, train_history, val_history
 
-
-# ── plotting ──────────────────────────────────────────────────────────────────
 
 def plot_cnn_vs_reference(
     xs: np.ndarray,
@@ -255,8 +229,6 @@ def plot_training_loss(
     print(f"Saved {out_png} and {out_pdf}")
 
 
-# ── main ──────────────────────────────────────────────────────────────────────
-
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--data",       type=Path,  default=DEFAULT_DATA)
@@ -330,7 +302,6 @@ def main():
     mean_c = all_probs_arr.mean(axis=0)                   # (n_x, class_size)
     var_c  = all_probs_arr.var(axis=0, ddof=0)            # (n_x, class_size)
 
-    # ── print summary table ───────────────────────────────────────────────────
     header = ["x"] + [f"mean_c{k}" for k in range(args.class_size)] \
                    + [f"std_c{k}"  for k in range(args.class_size)]
     print("\n" + "\t".join(header))
@@ -341,7 +312,6 @@ def main():
                  + [f"{std_c[i, k]:.6f}"  for k in range(args.class_size)])
         print("\t".join(cells))
 
-    # ── save predictions ──────────────────────────────────────────────────────
     npz_path = FIG_DIR / "label_cnn_prediction_softmax.npz"
     np.savez(npz_path,
              xs=xs,
@@ -351,7 +321,6 @@ def main():
              all_probs=all_probs_arr)
     print(f"\nSaved predictions to {npz_path}")
 
-    # ── save / plot loss history ──────────────────────────────────────────────
     loss_path = MODEL_DIR / "cnn1d_gaussian_loss_history.npz"
     if all_train_h:
         epochs_arr = np.arange(1, args.epochs + 1, dtype=np.int32)

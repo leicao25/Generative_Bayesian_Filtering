@@ -1,34 +1,5 @@
 #!/usr/bin/env python3
-"""
-benchmark_run.py – run LPBF classifiers across noise levels and save per-method CSVs.
-
-Each method's results append to  benchmark/<method>.csv
-so you can re-run one method without overwriting others.
-
-Prerequisites (train once before benchmarking):
-  nn / hmmnn     → outputs/nn_train/final_model.pt
-  cvae / gbf     → outputs/cvae_train/final_model.pt
-  scale          → outputs/scale_train/final_model.pt
-  deepbayes      → outputs/deepbayes_train/final_model.pt
-  kalman         → no NN checkpoint (estimates H, A, Q from train sequences)
-
-Usage
------
-    # All methods, default noise=0.07, 5 runs each
-    nohup python -u benchmark_run.py > benchmark_run.log 2>&1 &
-
-    # Train all models first, then run benchmark
-    python benchmark_run.py --train
-
-    # Subset only
-    python benchmark_run.py --methods nn cvae gbf
-
-    # Custom noise and run count
-    python benchmark_run.py --noise 0 0.1 0.2 0.3 --n-runs 3
-
-    # Quick smoke-test
-    python benchmark_run.py --methods nn --n-runs 1 --noise 0
-"""
+"""Run classifiers across noise levels and write benchmark CSV files."""
 
 from __future__ import annotations
 
@@ -42,9 +13,9 @@ import time
 
 import numpy as np
 
-# ─────────────────────────────────────────────────────────────────────────────
+
 # Configuration
-# ─────────────────────────────────────────────────────────────────────────────
+
 
 DEFAULT_TEST_SAMPLE_IDS = "136,137,138,140,141,142,143,145,146"
 DEFAULT_NOISE = [0.07]
@@ -73,9 +44,9 @@ TRAIN_SCRIPTS = [
     "method/deepbayes_train.py",
 ]
 
-# ─────────────────────────────────────────────────────────────────────────────
+
 # Helpers
-# ─────────────────────────────────────────────────────────────────────────────
+
 
 _ACC_RE = re.compile(r"Accuracy:\s+([\d.]+)")
 _PREC_RE = re.compile(r"Precision:\s+([\d.]+)")
@@ -172,9 +143,8 @@ def next_run_index(path: str, method: str, noise: float) -> int:
     return max_run + 1
 
 
-# ─────────────────────────────────────────────────────────────────────────────
 # Main
-# ─────────────────────────────────────────────────────────────────────────────
+
 
 def main() -> None:
     parser = argparse.ArgumentParser(

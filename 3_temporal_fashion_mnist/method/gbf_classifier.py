@@ -1,21 +1,4 @@
-"""
-Generative Bayesian Filter (GBF) classifier.
-
-Combines CVAE-based observation likelihood (from cvae_classifier.py) with
-a Bayesian filter that propagates beliefs through the transition matrix A.
-
-At each timestep t for each sequence:
-  1. Predict prior:   c_prior = normalize(A^T @ c_{t-1})
-  2. CVAE update:     optimize pseudolabels initialized from c_prior,
-                      with prior regularization loss (soft cross-entropy)
-  3. Posterior:       c_t = mean softmax over n_sample particles
-
-Reference: bayesian_mnist.py (bayesian_cvae_filter)
-
-Usage:
-    python gbf_classifier.py
-    python gbf_classifier.py --noise-std 0.1
-"""
+"""Generative Bayesian Filter: CVAE measurement update with transition-matrix prediction."""
 
 import argparse
 import os
@@ -32,9 +15,8 @@ DEFAULT_MODEL = os.path.join("models", "cvae_best.pt")
 DEFAULT_DATA  = "data/temporal_mnist_test.pt"
 
 
-# ---------------------------------------------------------------------------
 # Data loading (preserves sequence structure)
-# ---------------------------------------------------------------------------
+
 
 def load_sequences(data_path, device="cpu"):
     """
@@ -50,27 +32,19 @@ def load_sequences(data_path, device="cpu"):
     return images, labels
 
 
-# ---------------------------------------------------------------------------
 # Bayesian prediction step
-# ---------------------------------------------------------------------------
+
 
 def bayesian_predict(A, c_prev):
-    """
-    Apply transition matrix: c_prior = normalize(A^T @ c_prev)
-
-    A:      (class_size, class_size)
-    c_prev: (N, class_size)
-    Returns (N, class_size)
-    """
-    c_prior = c_prev @ A                          # (N, class_size)  A^T @ c = c @ A for row vectors
+    """Apply transition matrix to propagate class beliefs."""
+    c_prior = c_prev @ A                          # (N, class_size)
     c_prior = c_prior.clamp_min(0)
     c_prior = c_prior / c_prior.sum(dim=1, keepdim=True).clamp_min(1e-12)
     return c_prior
 
 
-# ---------------------------------------------------------------------------
 # CVAE observation update (with prior regularization)
-# ---------------------------------------------------------------------------
+
 
 def cvae_update(
     model, obs, c_prior,
@@ -133,9 +107,8 @@ def cvae_update(
     return posterior
 
 
-# ---------------------------------------------------------------------------
 # GBF over all sequences
-# ---------------------------------------------------------------------------
+
 
 def run_gbf(
     model, images, labels, A,
@@ -194,9 +167,8 @@ def run_gbf(
     return metrics
 
 
-# ---------------------------------------------------------------------------
 # Main
-# ---------------------------------------------------------------------------
+
 
 def load_model(model_path, latent_size, class_size, device):
     model = CVAE(28 * 28, latent_size, class_size).to(device)

@@ -1,3 +1,5 @@
+"""Build temporal Fashion-MNIST train/test sequences."""
+
 from torchvision import datasets, transforms
 from pathlib import Path
 import torch
@@ -9,7 +11,6 @@ train_dataset = datasets.FashionMNIST(root='./data', train=True, download=True, 
 test_dataset  = datasets.FashionMNIST(root='./data', train=False, download=True, transform=transform)
 
 # FashionMNIST class names for states 0-4
-# State index → (FashionMNIST label, display name)
 FASHION_NAMES = {0: "T-shirt", 1: "Trouser", 2: "Dress", 3: "Sneaker", 4: "Bag"}
 DIGITS = [0, 1, 3, 7, 8]  # actual FashionMNIST labels corresponding to states 0-4
 
@@ -24,7 +25,6 @@ for state_idx, digit in enumerate(DIGITS):
     print(f"  Class {digit} ({FASHION_NAMES[state_idx]}): {count}")
 
 
-
 ####dataset generation
 NUM_STATES = 5
 SEQUENCE_LENGTH = 500
@@ -33,9 +33,6 @@ NUM_TEST_SEQ = 10
 DATA_ROOT = Path("./data")
 RANDOM_SEED = 42
 
-# Symmetric doubly stochastic matrix (row sums = col sums = 1).
-# Uniform stationary distribution π = [1/5, ..., 1/5] is guaranteed.
-# Escape rates per state: [0.08, 0.06, 0.10, 0.09, 0.11].
 A = torch.tensor(
         [
             [0.920, 0.020, 0.020, 0.020, 0.020],

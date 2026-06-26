@@ -1,19 +1,4 @@
-"""
-Generative classification via maximum ELBO over candidate classes:
-
-    ŷ = argmax_{c ∈ {N,S,V,F,Q}}  ELBO(x, c)
-
-For each test beat x, the trained ECGCVAE encodes x under every class label c
-and scores it as  -(MSE_recon + β·KLD)  using deterministic z = μ.
-The class with the highest score wins.
-
-Outputs
--------
-  - Per-class precision / recall / F1
-  - Accuracy / Brier / ECE / Coverage  (via utils.compute_and_print_metrics)
-  - results/scale_confusion_matrix.png
-  - results/scale_classification_result.txt
-"""
+"""SCALE baseline: class selection by maximum ELBO."""
 
 import argparse
 import os
@@ -34,8 +19,6 @@ from utils import compute_and_print_metrics, add_gaussian_noise
 DEFAULT_MODEL = os.path.join("models", "scale_l16_h256_bt1.0_lr1e3.pt")
 
 
-# ── Model loading ─────────────────────────────────────────────────────────────
-
 def load_model(model_path: str, latent_size: int,
                device: torch.device, dim_h: int = 256,
                dropout: float = 0.0) -> ECGCVAE:
@@ -47,17 +30,9 @@ def load_model(model_path: str, latent_size: int,
     return model
 
 
-# ── ELBO scoring ──────────────────────────────────────────────────────────────
-
 def elbo_scores(model: ECGCVAE, beats: torch.Tensor,
                 beta: float = 1.0) -> torch.Tensor:
-    """
-    Compute per-sample ELBO score for every AAMI class.
-    Uses deterministic z = μ (no reparameterisation at inference).
-
-    beats  : [N, 1, 280]  — channel-first tensor from MITBIHDataset
-    Returns: [N, NUM_CLASSES]  — higher = better fit to that class
-    """
+    """Compute per-sample ELBO score for every class."""
     N  = beats.size(0)
     C  = model.class_size
     L  = model.signal_len
@@ -70,16 +45,13 @@ def elbo_scores(model: ECGCVAE, beats: torch.Tensor,
 
     with torch.no_grad():
         mu, logvar = model.encode(x_rep, c_rep)
-        recon      = model.decode(mu, c_rep)                 # deterministic z = μ
-
+        recon      = model.decode(mu, c_rep)
         recon_loss = F.mse_loss(recon, x_rep, reduction="none").sum(dim=1)  # [N*C]
         kld        = -0.5 * (1 + logvar - mu.pow(2) - logvar.exp()).sum(dim=1)
         elbo       = -(recon_loss + beta * kld)
 
     return elbo.view(N, C)                                   # [N, NUM_CLASSES]
 
-
-# ── Inference ─────────────────────────────────────────────────────────────────
 
 def run_inference(
     model: ECGCVAE,
@@ -122,8 +94,6 @@ def run_inference(
     )
 
 
-# ── Per-class F1 ──────────────────────────────────────────────────────────────
-
 def print_per_class_f1(probs: torch.Tensor,
                        labels: torch.Tensor) -> tuple[dict, float, float]:
     preds = probs.argmax(dim=1).numpy()
@@ -154,8 +124,6 @@ def print_per_class_f1(probs: torch.Tensor,
     print(f"  Weighted F1 : {weighted_f1:.4f}")
     return per_class, macro_f1, weighted_f1
 
-
-# ── Confusion matrix ──────────────────────────────────────────────────────────
 
 def build_confusion_matrix(probs: torch.Tensor,
                            labels: torch.Tensor) -> np.ndarray:
@@ -202,8 +170,6 @@ def plot_confusion_matrix(cm: np.ndarray, save_path: str) -> None:
     print(f"Confusion matrix saved → {save_path}")
 
 
-# ── Main ──────────────────────────────────────────────────────────────────────
-
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="ECGCVAE max-ELBO classifier on MIT-BIH test set"
@@ -243,19 +209,15 @@ def main() -> None:
         noise_std=args.noise_std, beta=args.beta,
     )
 
-    # ── Standard metrics via utils ────────────────────────────────────────────
     print("\n── Standard metrics ─────────────────────────────────────────")
     m = compute_and_print_metrics(probs, labels, misclass_counter)
 
-    # ── Per-class F1 ──────────────────────────────────────────────────────────
     print("\n── Per-class metrics ────────────────────────────────────────")
     _, macro_f1, weighted_f1 = print_per_class_f1(probs, labels)
 
-    # ── Confusion matrix ──────────────────────────────────────────────────────
     cm = build_confusion_matrix(probs, labels)
     plot_confusion_matrix(cm, os.path.join("results", "scale_confusion_matrix.png"))
 
-    # ── Persist summary ───────────────────────────────────────────────────────
     os.makedirs("results", exist_ok=True)
     result_path = os.path.join("results", "scale_classification_result.txt")
     with open(result_path, "a") as f:

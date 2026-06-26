@@ -1,29 +1,4 @@
-"""
-Conditional VAE (CVAE) for MIT-BIH / AAMI ECG beat classification.
-
-Architecture
-------------
-Encoder  q(z | x, y):
-  Class one-hot c is broadcast as spatial channels and concatenated with x:
-      (bs, 1, 280)  →  cat([x, c_broadcast])  →  (bs, 1+class_size, 280)
-  Three Conv1D blocks with BatchNorm + ELU + Dropout, then two FC layers → (μ, logσ²)
-
-Decoder  p(x | z, y):
-  [z ‖ c]  →  two FC layers → reshape  →  three ConvTranspose1D blocks → (bs, 1, 280)
-  No final sigmoid (ECG signals are z-score normalised, not in [0, 1])
-
-Encoder spatial summary  (k=4, s=2, p=1 halves; k=3, s=2, p=1 gives ⌈L/2⌉):
-  (bs, 6, 280) → (bs, 64, 140) → (bs, 128, 70) → (bs, 256, 35) → flatten 8960
-
-Decoder (ConvTranspose1d k=4, s=2, p=1 doubles length):
-  (bs, 256, 35) → (bs, 128, 70) → (bs, 64, 140) → (bs, 1, 280)
-
-Training
---------
-  -ELBO = MSE(recon, x)  +  beta * KL( q(z|x,y) || p(z) )
-  Best-val-loss checkpoint saved as  models/cvae_best.pt
-  Reconstruction figures every --save-interval epochs to  figures/cvae/
-"""
+"""Train conditional VAE on ECG beats."""
 
 import argparse
 import os
@@ -47,8 +22,6 @@ def one_hot(labels: torch.Tensor, class_size: int) -> torch.Tensor:
     return F.one_hot(labels, class_size).float()
 
 
-# ── Model ─────────────────────────────────────────────────────────────────────
-
 class CVAE(nn.Module):
     """
     Conditional VAE for 1-D ECG beats (280 samples, 5 AAMI classes).
@@ -64,7 +37,6 @@ class CVAE(nn.Module):
         self.class_size  = class_size
         self.latent_size = latent_size
 
-        # ── Encoder ───────────────────────────────────────────────────────────
         # Input: (bs, 1 + class_size, 280)  [class broadcast as channels]
         self.enc_conv1  = nn.Conv1d(1 + class_size, 64,  4, stride=2, padding=1)  # 140
         self.enc_bn1    = nn.BatchNorm1d(64)
@@ -81,8 +53,6 @@ class CVAE(nn.Module):
         self.enc_fc_mu     = nn.Linear(256, latent_size)
         self.enc_fc_logvar = nn.Linear(256, latent_size)
 
-        # ── Decoder ───────────────────────────────────────────────────────────
-        # Input: [z ‖ c]  →  (bs, latent_size + class_size)
         self.dec_fc1      = nn.Linear(latent_size + class_size, 512)
         self.dec_fc2      = nn.Linear(512, 256 * 35)
         self.dec_unflatten = nn.Unflatten(dim=1, unflattened_size=(256, 35))
@@ -133,8 +103,6 @@ class CVAE(nn.Module):
         return recon_x, mu, logvar
 
 
-# ── Loss ──────────────────────────────────────────────────────────────────────
-
 def loss_function(recon_x: torch.Tensor, x: torch.Tensor,
                   mu: torch.Tensor, logvar: torch.Tensor,
                   beta: float = 1.0) -> torch.Tensor:
@@ -157,12 +125,10 @@ def eval_loss(model: CVAE, loader: DataLoader,
     return total / len(loader.dataset)
 
 
-# ── Reconstruction visualisation ──────────────────────────────────────────────
-
 def save_reconstruction(model: CVAE, loader: DataLoader,
                         device: torch.device, epoch: int,
                         out_dir: str, n_ex: int = 3) -> None:
-    """Collect n_ex beats per class, reconstruct with deterministic z=μ, plot as grid."""
+    """Collect sample beats per class and plot reconstructions."""
     model.eval()
     class_beats: dict[int, list[torch.Tensor]] = {}
     with torch.no_grad():
@@ -233,8 +199,6 @@ def save_reconstruction(model: CVAE, loader: DataLoader,
     plt.close(fig)
     print(f"  Reconstruction saved → {path}")
 
-
-# ── Main ──────────────────────────────────────────────────────────────────────
 
 def main() -> None:
     parser = argparse.ArgumentParser(

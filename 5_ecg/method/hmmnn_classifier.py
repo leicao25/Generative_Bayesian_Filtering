@@ -1,31 +1,4 @@
-"""
-HMM-T style temporal refinement for MIT-BIH AAMI beat sequences.
-
-Pipeline
---------
-1. CNN (CNN1DClassifier, 500 epochs) → discrete observation  ô_t = argmax softmax(beat)
-2. Emission  O (5×5): row-normalised confusion matrix of the CNN on *test* data
-             O[c, k] = P(ô = k | true class = c)
-3. Transition A (5×5): empirical matrix stored in the training NPZ
-             (computed by dataset_generation.py over all training records)
-4. Initial  π: uniform over 5 classes
-5. Viterbi decode each record's observation sequence independently
-
-One Viterbi sequence = one patient record (variable length, ~1600-3400 beats).
-
-Outputs
--------
-  - Per-class precision / recall / F1
-  - Accuracy / Brier / ECE / Coverage  (via utils.compute_and_print_metrics)
-  - results/hmmnn_confusion_matrix.png
-  - results/hmmnn_classification_result.txt
-
-Usage
------
-    python hmmnn_classifier.py
-    python hmmnn_classifier.py --noise-std 0.1
-    python hmmnn_classifier.py --model models/ecg_nn_epoch300.pt
-"""
+"""HMM-T baseline: CNN observations with Viterbi decoding."""
 
 import argparse
 import os
@@ -46,16 +19,12 @@ DEFAULT_TRAIN = "dataset/mitbih_train.npz"
 DEFAULT_TEST  = "dataset/mitbih_test.npz"
 
 
-# ── Model loading ─────────────────────────────────────────────────────────────
-
 def load_model(model_path: str, device: torch.device) -> CNN1DClassifier:
     model = CNN1DClassifier(num_classes=NUM_CLASSES).to(device)
     model.load_state_dict(torch.load(model_path, map_location=device))
     model.eval()
     return model
 
-
-# ── Data: per-record CNN predictions + emission confusion (single pass) ───────
 
 def get_predictions_and_confusion(
     model: CNN1DClassifier,
@@ -64,20 +33,7 @@ def get_predictions_and_confusion(
     noise_std: float = 0.0,
     batch_size: int = 1024,
 ) -> tuple[list[np.ndarray], list[np.ndarray], list[int], np.ndarray]:
-    """
-    Single pass through the test NPZ:
-      - Applies per-beat z-score (consistent with MITBIHDataset / nn_train.py)
-      - Optionally adds Gaussian noise
-      - Collects CNN argmax predictions per record (for Viterbi)
-      - Accumulates confusion matrix over all test beats (for emission)
-
-    Returns
-    -------
-    pred_seqs   list of (N_r,) int64 arrays  — CNN predictions per record
-    label_seqs  list of (N_r,) int64 arrays  — ground truth per record
-    records     list of int record IDs
-    confusion   (NUM_CLASSES, NUM_CLASSES) int64
-    """
+    """Load CNN predictions and confusion matrix from the test split."""
     d        = np.load(test_npz, allow_pickle=True)
     records  = [int(r) for r in d["records"]]
     confusion = np.zeros((NUM_CLASSES, NUM_CLASSES), dtype=np.int64)
@@ -113,25 +69,19 @@ def get_predictions_and_confusion(
     return pred_seqs, label_seqs, records, confusion
 
 
-# ── Transition matrix ─────────────────────────────────────────────────────────
-
 def load_transition_matrix(train_npz: str) -> np.ndarray:
     """Load pre-computed empirical transition matrix from the training NPZ."""
     d = np.load(train_npz, allow_pickle=True)
     return d["T"].astype(np.float64)             # (NUM_CLASSES, NUM_CLASSES)
 
 
-# ── Emission matrix ───────────────────────────────────────────────────────────
-
 def normalize_rows(matrix: np.ndarray) -> np.ndarray:
-    """Row-normalise to P(CNN_pred=k | true_class=c)."""
+    """Row-normalise emission probabilities from CNN predictions."""
     m        = matrix.astype(np.float64)
     row_sums = m.sum(axis=1, keepdims=True)
     np.maximum(row_sums, 1e-12, out=row_sums)
     return m / row_sums
 
-
-# ── Viterbi ───────────────────────────────────────────────────────────────────
 
 def viterbi(
     obs_seq: np.ndarray,
@@ -139,11 +89,7 @@ def viterbi(
     log_B:   np.ndarray,
     log_pi:  np.ndarray,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """
-    Standard Viterbi algorithm.
-    log_A[i, j] = log P(next=j | current=i)
-    log_B[i, k] = log P(obs=k  | hidden=i)
-    """
+    """Standard Viterbi decoding."""
     T = len(obs_seq)
     C = log_A.shape[0]
 
@@ -185,8 +131,6 @@ def run_viterbi_sequences(
     return decoded
 
 
-# ── Per-class F1 ──────────────────────────────────────────────────────────────
-
 def print_per_class_f1(
     preds:  np.ndarray,
     labels: np.ndarray,
@@ -216,8 +160,6 @@ def print_per_class_f1(
     print(f"  Weighted F1 : {weighted_f1:.4f}")
     return per_class, macro_f1, weighted_f1
 
-
-# ── Confusion matrix ──────────────────────────────────────────────────────────
 
 def plot_confusion_matrix(
     preds:     np.ndarray,
@@ -260,8 +202,6 @@ def plot_confusion_matrix(
     print(f"Confusion matrix saved → {save_path}")
 
 
-# ── Main ──────────────────────────────────────────────────────────────────────
-
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="HMM-T: CNN observations + empirical transition + Viterbi decode"
@@ -285,12 +225,10 @@ def main() -> None:
 
     model = load_model(args.model, device)
 
-    # ── Transition matrix from training NPZ ───────────────────────────────────
     print(f"\nLoading transition matrix from {args.train_data} ...")
     A = load_transition_matrix(args.train_data)
     print(f"A:\n{np.round(A, 4)}")
 
-    # ── CNN predictions + emission confusion (single pass over test) ──────────
     print(f"\nRunning CNN on test records ...")
     pred_seqs, label_seqs, records, confusion = get_predictions_and_confusion(
         model, args.data, device,
@@ -304,11 +242,9 @@ def main() -> None:
     print(f"\nCNN confusion (true row, pred col):\n{confusion}")
     print(f"\nEmission O (row-normalised):\n{np.round(emission, 4)}")
 
-    # ── Viterbi decoding ──────────────────────────────────────────────────────
     print("\nRunning Viterbi ...")
     decoded_seqs = run_viterbi_sequences(pred_seqs, records, A, emission)
 
-    # ── Aggregate ─────────────────────────────────────────────────────────────
     all_labels = np.concatenate(label_seqs,  axis=0)
     all_decoded = np.concatenate(decoded_seqs, axis=0)
 
@@ -322,7 +258,6 @@ def main() -> None:
         if t != p:
             misclass_counter[(int(t), int(p))] += 1
 
-    # ── Metrics ───────────────────────────────────────────────────────────────
     print("\n── Standard metrics ─────────────────────────────────────────")
     m = compute_and_print_metrics(hmm_probs, lab_t, misclass_counter)
 

@@ -1,13 +1,4 @@
-"""
-Train a conditional VAE on LPBF data with standard ELBO (beta=1.0):
-    loss = MSE(recon, x) + KL(q(z|x,c) || p(z))
-
-Uses a compact ScaleConditionalVAE (~half the channels of the first shallow variant; 3 encoder / 2 decoder blocks).
-All samples in train_sample_id range (default 1–65) used for training; saves the last epoch checkpoint.
-
-Outputs:
-  outputs/scale_train/final_model.pt
-"""
+"""Train conditional VAE for SCALE baseline."""
 
 from __future__ import annotations
 

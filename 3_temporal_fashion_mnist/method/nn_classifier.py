@@ -1,3 +1,5 @@
+"""Evaluate trained CNN classifier."""
+
 import argparse
 import os
 from collections import Counter

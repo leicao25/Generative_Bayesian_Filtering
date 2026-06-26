@@ -1,3 +1,5 @@
+"""Train 3D CNN on LPBF volumes."""
+
 from __future__ import annotations
 
 import argparse

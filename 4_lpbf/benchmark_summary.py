@@ -1,21 +1,5 @@
 #!/usr/bin/env python3
-"""
-benchmark_summary.py – summarise per-method CSV files from benchmark_run.py.
-
-Reads  benchmark/<method>.csv  (columns: method, noise_amplitude, run, seed,
-sample_ids, accuracy, precision, recall, f1, auc, coverage_75, brier, ece),
-writes  benchmark/summary_<timestamp>.csv  and optional comparison figures.
-
-Legacy CSVs with column name ``flip_ratio`` or without the new classification
-metrics are still accepted; missing precision/recall/f1/auc are treated as NaN.
-
-Usage
------
-    python benchmark_summary.py
-    python benchmark_summary.py --in-dir benchmark
-    python benchmark_summary.py --methods nn cvae gbf kalman
-    python benchmark_summary.py --no-plot
-"""
+"""Summarize benchmark CSV files into tables and figures."""
 
 from __future__ import annotations
 

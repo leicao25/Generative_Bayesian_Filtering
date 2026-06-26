@@ -1,18 +1,4 @@
-"""
-Generative Bayesian Filter (GBF) classifier for LPBF.
-
-Combines CVAE observation update (cvae_classifier.py) with a Bayesian filter
-using an empirical transition matrix A from training label sequences.
-
-Per sample_id sequence (sorted by start_frame), at each frame t:
-  1. Predict prior:   c_prior = normalize(c_{t-1} @ A)
-  2. CVAE update:     optimize pseudolabels from log(c_prior) with prior regularization
-  3. Posterior:       c_t = mean softmax over n_sample particles
-
-Usage:
-    python gbf_classifier.py
-    python gbf_classifier.py --noise-amplitude 0.1
-"""
+"""Generative Bayesian Filter: CVAE measurement update with transition-matrix prediction."""
 
 from __future__ import annotations
 
@@ -150,7 +136,7 @@ def group_sequences_by_sample_id(
 
 
 def bayesian_predict(A: torch.Tensor, c_prev: torch.Tensor) -> torch.Tensor:
-    """c_prior = normalize(c_prev @ A).  A: (C,C), c_prev: (N,C)."""
+    """Apply transition matrix to propagate class beliefs."""
     c_prior = c_prev @ A
     c_prior = c_prior.clamp_min(0)
     c_prior = c_prior / c_prior.sum(dim=1, keepdim=True).clamp_min(1e-12)

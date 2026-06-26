@@ -1,10 +1,4 @@
-"""
-Train a 1-D CNN beat classifier on MIT-BIH / AAMI data.
-
-Input  : dataset/mitbih_train.npz  (produced by dataset_generation.py)
-Output : models/ecg_nn_epoch{N}.pt
-         results/nn_metrics.txt
-"""
+"""Train 1-D CNN on ECG beats."""
 
 import os
 
@@ -18,8 +12,6 @@ from torch.utils.data import DataLoader, Dataset
 CLASS_NAMES = ['N', 'S', 'V', 'F', 'Q']
 NUM_CLASSES  = 5
 
-
-# ── Dataset ───────────────────────────────────────────────────────────────────
 
 class MITBIHDataset(Dataset):
     """
@@ -56,20 +48,8 @@ class MITBIHDataset(Dataset):
         return self.beats[idx], self.labels[idx]
 
 
-# ── Model ─────────────────────────────────────────────────────────────────────
-
 class CNN1DClassifier(nn.Module):
-    """
-    Four-block 1-D CNN for ECG beat classification.
-
-    Architecture (input [B, 1, 280]):
-      Block 1: Conv1d(1→32,   k=7) + BN + ReLU + MaxPool(2) → [B, 32,  140]
-      Block 2: Conv1d(32→64,  k=5) + BN + ReLU + MaxPool(2) → [B, 64,   70]
-      Block 3: Conv1d(64→128, k=3) + BN + ReLU + MaxPool(2) → [B, 128,  35]
-      Block 4: Conv1d(128→256,k=3) + BN + ReLU              → [B, 256,  35]
-      AdaptiveAvgPool1d(1)                                   → [B, 256,   1]
-      Flatten → Dropout(0.5) → Linear(256, num_classes)
-    """
+    """Four-block 1-D CNN for ECG beat classification."""
 
     def __init__(self, num_classes: int = NUM_CLASSES):
         super().__init__()
@@ -101,18 +81,14 @@ class CNN1DClassifier(nn.Module):
         return self.classifier(self.features(x))
 
 
-# ── Helpers ───────────────────────────────────────────────────────────────────
-
 def compute_class_weights(dataset: MITBIHDataset) -> torch.Tensor:
-    """Inverse-frequency weights to counter AAMI class imbalance (N ≈ 85%)."""
+    """Inverse-frequency class weights for imbalanced AAMI labels."""
     labels = dataset.labels.numpy()
     counts = np.array([(labels == i).sum() for i in range(NUM_CLASSES)], dtype=float)
     counts = np.where(counts == 0, 1.0, counts)
     weights = len(labels) / (NUM_CLASSES * counts)
     return torch.tensor(weights, dtype=torch.float32)
 
-
-# ── Training loop ─────────────────────────────────────────────────────────────
 
 def main() -> None:
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")

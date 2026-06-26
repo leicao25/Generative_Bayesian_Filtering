@@ -1,20 +1,4 @@
-"""
-Train a Conditional VAE (ECGCVAE) on MIT-BIH / AAMI beat data.
-
-Generative model:  P(x | c)  where x ∈ ℝ^280 (z-score normalised beat)
-                              and   c ∈ {N, S, V, F, Q}  (one-hot, dim=5).
-
-Loss = MSE(recon, x)  +  KL( q(z|x,c) ‖ p(z) )   [standard ELBO, no beta]
-
-The trained model is used by scale_classifier.py for max-ELBO classification:
-    ŷ = argmax_c  ELBO(x, c)
-
-Outputs
--------
-  models/scale_last.pt          — final weights
-  results/scale_metrics.txt     — per-epoch train/val loss
-  results/scale_recon_<ep>.png  — reconstruction plot every --save-interval epochs
-"""
+"""Train conditional VAE for SCALE baseline."""
 
 import argparse
 import os
@@ -32,18 +16,8 @@ import matplotlib.pyplot as plt
 from nn_train import MITBIHDataset, CLASS_NAMES, NUM_CLASSES
 
 
-# ── Model ─────────────────────────────────────────────────────────────────────
-
 class ECGCVAE(nn.Module):
-    """
-    Conditional VAE for 1-D ECG beats.
-
-    Encoder : [x (280) ‖ c (5)]  →  FC(dim_h) → FC(dim_h//2)  →  μ, log σ²  ∈ ℝ^latent
-    Decoder : [z (latent) ‖ c (5)]  →  FC(dim_h//2) → FC(dim_h) → FC(280)
-
-    Both x and x̂ are flat (dim=280); the MITBIHDataset returns [1,280] tensors,
-    so callers must squeeze the channel dim before passing to this model.
-    """
+    """Conditional VAE for 1-D ECG beats."""
 
     def __init__(self, signal_len: int = 280, latent_size: int = 32,
                  class_size: int = NUM_CLASSES, dim_h: int = 256,
@@ -57,7 +31,6 @@ class ECGCVAE(nn.Module):
         def _drop():
             return [nn.Dropout(dropout)] if dropout > 0.0 else []
 
-        # ── Encoder ──────────────────────────────────────────────────────────
         self.enc_fc = nn.Sequential(
             nn.Linear(signal_len + class_size, dim_h),
             nn.ReLU(inplace=True),
@@ -69,7 +42,6 @@ class ECGCVAE(nn.Module):
         self.fc_mu     = nn.Linear(dim_h2, latent_size)
         self.fc_logvar = nn.Linear(dim_h2, latent_size)
 
-        # ── Decoder ──────────────────────────────────────────────────────────
         self.dec_fc = nn.Sequential(
             nn.Linear(latent_size + class_size, dim_h2),
             nn.ReLU(inplace=True),
@@ -90,15 +62,12 @@ class ECGCVAE(nn.Module):
     def reparameterise(self, mu: torch.Tensor, logvar: torch.Tensor) -> torch.Tensor:
         if self.training:
             return mu + (0.5 * logvar).exp() * torch.randn_like(mu)
-        return mu  # deterministic at eval time
-
+        return mu
     def forward(self, x: torch.Tensor, c: torch.Tensor):
         mu, logvar = self.encode(x, c)
         z          = self.reparameterise(mu, logvar)
         return self.decode(z, c), mu, logvar
 
-
-# ── Helpers ───────────────────────────────────────────────────────────────────
 
 def one_hot(labels: torch.Tensor, num_classes: int) -> torch.Tensor:
     return torch.zeros(labels.size(0), num_classes,
@@ -108,7 +77,7 @@ def one_hot(labels: torch.Tensor, num_classes: int) -> torch.Tensor:
 def loss_function_mse(recon_x: torch.Tensor, x: torch.Tensor,
                       mu: torch.Tensor, logvar: torch.Tensor,
                       beta: float = 1.0) -> torch.Tensor:
-    """CVAE ELBO loss (sum over batch): MSE + beta * KL."""
+    """CVAE ELBO loss for one batch."""
     mse = F.mse_loss(recon_x, x, reduction="sum")
     kld = -0.5 * torch.sum(1 + logvar - mu.pow(2) - logvar.exp())
     return mse + beta * kld
@@ -133,7 +102,7 @@ CLASS_COLORS = ['#2196F3', '#4CAF50', '#F44336', '#FF9800', '#9C27B0']
 def save_reconstruction(model: ECGCVAE, loader: DataLoader,
                         device: torch.device, epoch: int,
                         out_dir: str, n_ex: int = 3) -> None:
-    """Collect n_ex beats per class, reconstruct with deterministic z=μ, plot as grid."""
+    """Collect sample beats per class and plot reconstructions."""
     model.eval()
     class_x: dict[int, list[torch.Tensor]] = {}
     with torch.no_grad():
@@ -205,8 +174,6 @@ def save_reconstruction(model: ECGCVAE, loader: DataLoader,
     print(f"  Reconstruction saved → {save_path}")
 
 
-# ── Main ──────────────────────────────────────────────────────────────────────
-
 def main() -> None:
     parser = argparse.ArgumentParser(description="Train ECGCVAE on MIT-BIH AAMI beats")
     parser.add_argument("--train-data",     type=str,   default="dataset/mitbih_train.npz")
@@ -219,7 +186,7 @@ def main() -> None:
     parser.add_argument("--dim-h",          type=int,   default=256,
                         help="Encoder/decoder hidden size. dim_h//2 is the inner size.")
     parser.add_argument("--beta",           type=float, default=1.0,
-                        help="KL weight in ELBO: loss = MSE + beta * KL.")
+                        help="KL weight in the ELBO loss.")
     parser.add_argument("--dropout",        type=float, default=0.0,
                         help="Dropout rate inside encoder/decoder (0 = disabled).")
     parser.add_argument("--train-noise-std", type=float, default=0.0,

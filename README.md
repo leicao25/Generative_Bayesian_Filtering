@@ -1,6 +1,6 @@
 # Generative Bayesian Filtering 
 
-We propose Generative Bayesian Filtering (GBF), a filtering framework that utilizes pretrained conditional generative model as observations model. Technique details could be refered as: 
+We propose Generative Bayesian Filtering (GBF), a filtering framework that utilizes pretrained conditional generative model as observations model. Technique details could be refered as: "link of paper" 
 
 The repository contains:
 - `1_gaussian_mixture/` — CVAE vs. discriminative baseline on a synthetic Gaussian-mixture case study.

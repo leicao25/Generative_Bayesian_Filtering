@@ -1,3 +1,5 @@
+"""Shared utilities for classifiers and metrics."""
+
 import os
 import sys
 
@@ -27,9 +29,8 @@ def default_test_sample_id_set() -> set[int]:
     return set(DEFAULT_TEST_SAMPLE_ID_SET)
 
 
-# ---------------------------------------------------------------------------
 # LPBF-specific metrics (extend base metrics with precision / recall / F1 / AUC)
-# ---------------------------------------------------------------------------
+
 
 def _binary_auc(scores: np.ndarray, labels_bin: np.ndarray) -> float:
     """ROC AUC for binary labels via Mann-Whitney U (rank-sum)."""
@@ -155,19 +156,14 @@ def compute_and_print_metrics(all_probs: torch.Tensor, all_labels: torch.Tensor,
     return result
 
 
-# ---------------------------------------------------------------------------
 # Transition matrix estimation
-# ---------------------------------------------------------------------------
+
 
 def estimate_transition_matrix_from_sequences(
     seq_labels: list[np.ndarray],
     num_classes: int,
 ) -> np.ndarray:
-    """
-    Estimate transition matrix from label sequences (LPBF: one array per sample_id).
-
-    A[i, j] = P(next state = j | current state = i).
-    """
+    """Estimate transition matrix from label sequences."""
     counts = np.zeros((num_classes, num_classes), dtype=np.float64)
     for seq in seq_labels:
         seq = np.asarray(seq, dtype=np.int64)
@@ -179,13 +175,7 @@ def estimate_transition_matrix_from_sequences(
 
 
 def estimate_transition_matrix(train_path: str, num_classes: int, n_seq: int = None):
-    """
-    Estimate transition matrix A from training label sequences.
-    A[i,j] = P(next state = j | current state = i).
-
-    train_path: path to .pt file with key "labels" of shape (N, T)
-    n_seq:      number of sequences to use (None = all)
-    """
+    """Estimate transition matrix from training label sequences."""
     data = torch.load(train_path, map_location="cpu")
     seq_labels = data["labels"].long().numpy()   # (N, T)
     if n_seq is not None:
@@ -197,9 +187,8 @@ def estimate_transition_matrix(train_path: str, num_classes: int, n_seq: int = N
     return counts / np.maximum(row_sums, 1e-12)
 
 
-# ---------------------------------------------------------------------------
 # Add Gaussian Noise
-# ---------------------------------------------------------------------------
+
 
 def add_gaussian_noise(images: torch.Tensor, amplitude: float) -> torch.Tensor:
     """

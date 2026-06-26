@@ -1,3 +1,5 @@
+"""Load ECG dataset arrays from NPZ files."""
+
 import kagglehub
 from pathlib import Path
 

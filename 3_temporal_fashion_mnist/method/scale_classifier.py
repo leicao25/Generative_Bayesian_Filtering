@@ -1,17 +1,4 @@
-"""
-Generative classification via maximum ELBO over candidate classes:
-
-    y_hat = argmax_{c in {0,...,class_size-1}} ELBO(x, c)
-
-Uses deterministic z = mu from the encoder (no sampling). Score:
-    -(MSE_recon + beta * KLD); default beta=1 (standard ELBO, matches scale_train.py).
-Use --beta only if the checkpoint was trained with weighted KL (e.g. cvae_train --beta 0.9).
-
-Usage:
-    python scale_classifier.py
-    python scale_classifier.py --model models/scale_last.pt
-    python scale_classifier.py --noise-std 0.1
-"""
+"""SCALE baseline: class selection by maximum ELBO."""
 
 import argparse
 import os
@@ -36,14 +23,7 @@ def load_model(model_path, latent_size, class_size, device):
 
 
 def elbo_scores(model, x, beta=1.0):
-    """
-    Compute per-sample ELBO score for every class.
-    Uses deterministic z = mu (no reparameterization sampling).
-
-    x:      (N, 1, 28, 28)
-    beta:   KL weight (1.0 = standard CVAE; match scale_train or cvae_train).
-    Returns (N, class_size)  -- higher score = more likely class
-    """
+    """Compute per-sample ELBO score for every class."""
     N = x.size(0)
     C = model.class_size
     device = x.device
@@ -55,16 +35,14 @@ def elbo_scores(model, x, beta=1.0):
 
     with torch.no_grad():
         mu, logvar = model.encode(x_rep, c_rep)
-        recon_x = model.decode(mu, c_rep)          # deterministic z = mu
-
+        recon_x = model.decode(mu, c_rep)
         recon_loss = F.mse_loss(
             recon_x.view(N * C, -1),
             x_rep.view(N * C, -1),
             reduction='none',
         ).sum(dim=1)  # (N*C,) same scaling idea as sum over pixels
         kld = -0.5 * (1 + logvar - mu.pow(2) - logvar.exp()).sum(dim=1)  # (N*C,)
-        elbo = -(recon_loss + beta * kld)          # higher = better fit
-
+        elbo = -(recon_loss + beta * kld)
     return elbo.view(N, C)                         # (N, class_size)
 
 

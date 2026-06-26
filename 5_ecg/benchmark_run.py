@@ -1,28 +1,5 @@
 #!/usr/bin/env python3
-"""
-benchmark_run.py – run selected classifiers across Gaussian noise levels and
-save per-method result CSV files.
-
-Each method's results are appended to  benchmark/<method>.csv
-so you can re-run a single method without losing other methods' data.
-
-Usage
------
-    # Run all methods (default noise levels, 5 runs each)
-    nohup python -u benchmark_run.py > benchmark_run.log 2>&1 &
-
-    # Train all models first, then run benchmark
-    python benchmark_run.py --train
-
-    # Run only nn and hmmnn
-    python benchmark_run.py --methods nn hmmnn
-
-    # Custom noise levels and run count
-    python benchmark_run.py --noise 0 0.1 0.2 --n-runs 3
-
-    # Quick smoke-test
-    python benchmark_run.py --methods nn --n-runs 1 --noise 0
-"""
+"""Run classifiers across noise levels and write benchmark CSV files."""
 
 import argparse
 import csv
@@ -34,9 +11,9 @@ import time
 
 import numpy as np
 
-# ─────────────────────────────────────────────────────────────────────────────
+
 # Configuration
-# ─────────────────────────────────────────────────────────────────────────────
+
 
 DEFAULT_NOISE  = [
     0.0, 0.05, 0.10, 0.15, 0.20, 0.25, 0.30,
@@ -47,13 +24,6 @@ DEFAULT_OUTDIR = "benchmark"
 METRICS        = ["accuracy", "macro_f1", "coverage_75", "brier", "ece"]
 
 # (name, base_command, block_index)
-# block_index: which occurrence of the metrics block in stdout to use (0-based).
-# All methods use their script-default model paths / hyperparameters.
-#
-# scale: to use the best model from the hyperparameter search, override with:
-#   [sys.executable, "scale_classifier.py",
-#    "--model", "models/scale_l32_h256_bt1.0_lr1e3.pt",
-#    "--latent", "32", "--dim-h", "256", "--beta", "1.0"]
 ALL_METHODS = [
     ("nn",          [sys.executable, "method/nn_classifier.py"],          0),
     ("hmmnn",       [sys.executable, "method/hmmnn_classifier.py"],       0),
@@ -72,9 +42,9 @@ TRAIN_SCRIPTS = [
     "method/deepbayes_train.py",
 ]
 
-# ─────────────────────────────────────────────────────────────────────────────
+
 # Helpers
-# ─────────────────────────────────────────────────────────────────────────────
+
 
 _ACC_RE      = re.compile(r"Accuracy:\s+([\d.]+)")
 _COV_RE      = re.compile(r"Coverage\s+\(@75%\):\s+([\d.]+)")
@@ -131,9 +101,8 @@ def next_run_index(path: str, method: str, noise: float) -> int:
     return max_run + 1
 
 
-# ─────────────────────────────────────────────────────────────────────────────
 # Main
-# ─────────────────────────────────────────────────────────────────────────────
+
 
 def main():
     parser = argparse.ArgumentParser(

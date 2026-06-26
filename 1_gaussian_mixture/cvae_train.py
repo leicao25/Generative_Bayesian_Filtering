@@ -1,10 +1,4 @@
-"""
-1D conditional VAE for (x, y) stored in Gaussian_mixture_data.npy — same training
-pattern as cvae.py (encode / reparameterize / decode, recon + β·KLD), MLP instead of Conv.
-
-Prerequisite: run data_generation.py once so Gaussian_mixture_data.npy exists next to
-this script (or pass --data path).
-"""
+"""Train 1D conditional VAE on Gaussian mixture data."""
 from __future__ import annotations
 
 import argparse
@@ -24,7 +18,6 @@ DEFAULT_DATA = SCRIPT_DIR / "Gaussian_mixture_data.npy"
 FIG_DIR = SCRIPT_DIR / "figure"
 MODEL_DIR = SCRIPT_DIR / "models"
 
-# For overlay PDF in figures — keep in sync with data_generation.py if you change mus.
 MU0, SIG0 = 1.0, 1.5
 MU1, SIG1 = 4.0, 1.5
 
@@ -80,7 +73,6 @@ class CVAE1D(nn.Module):
             nn.Linear(hidden, hidden),
             nn.ELU(),
             nn.Dropout(drop),
-
 
 
             nn.Linear(hidden, 1),

@@ -1,13 +1,4 @@
-"""
-DeepBayes GBZ (model F) - Bayes classifier on test set.
-
-Classification rule (ELBO-based Bayes classifier):
-  For each class c in {0,...,class_size-1}:
-    y_c = one_hot(c)
-    ELBO_c(x) = E_{z~q(z|x,y_c)}[ log p(x|z) + log p(y_c|z) - log q(z|x,y_c) + log p(z) ]
-              ≈ Importance sampling estimate with K samples (log-space logsumexp - log K)
-  Predict: y* = argmax_c ELBO_c(x)
-"""
+"""DeepBayes GBZ Bayes classifier."""
 import argparse
 import os
 from collections import Counter

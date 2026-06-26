@@ -1,19 +1,4 @@
-"""
-HMM-T temporal refinement on LPBF sequences using a trained 3D CNN (nn_train).
-
-Pipeline:
-  - Observations: Binary3DCNN argmax per frame (threshold on sigmoid logit).
-  - Emission O: row-normalized confusion on test frames (default: test sample_ids).
-  - Transition T: empirical from training label sequences (sample_id 1–65).
-  - Decode: Viterbi.
-  - Metrics: one-hot Viterbi labels + accuracy / Brier / ECE / coverage_75.
-
-Same sample_id = one temporal sequence (sorted by start_frame).
-
-Usage:
-    python hmmnn_classifier.py
-    python hmmnn_classifier.py --noise-amplitude 0.1
-"""
+"""HMM-T baseline: CNN observations with Viterbi decoding."""
 
 from __future__ import annotations
 

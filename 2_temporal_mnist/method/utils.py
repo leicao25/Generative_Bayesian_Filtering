@@ -1,3 +1,5 @@
+"""Shared utilities for classifiers and metrics."""
+
 import os
 import sys
 
@@ -14,18 +16,11 @@ from metrics import (  # noqa: E402
 )
 
 
-# ---------------------------------------------------------------------------
 # Transition matrix estimation
-# ---------------------------------------------------------------------------
+
 
 def estimate_transition_matrix(train_path: str, num_classes: int, n_seq: int = None):
-    """
-    Estimate transition matrix A from training label sequences.
-    A[i,j] = P(next state = j | current state = i).
-
-    train_path: path to .pt file with key "labels" of shape (N, T)
-    n_seq:      number of sequences to use (None = all)
-    """
+    """Estimate transition matrix from training label sequences."""
     data = torch.load(train_path, map_location="cpu")
     seq_labels = data["labels"].long().numpy()   # (N, T)
     if n_seq is not None:
@@ -37,13 +32,12 @@ def estimate_transition_matrix(train_path: str, num_classes: int, n_seq: int = N
     return counts / np.maximum(row_sums, 1e-12)
 
 
-# ---------------------------------------------------------------------------
 # Add Pixel Flip Noise
-# ---------------------------------------------------------------------------
+
 
 def add_pixel_flip_noise(images: torch.Tensor, flip_ratio: float) -> torch.Tensor:
     """
-    Randomly flip pixels in binary images (invert: 0→1, 1→0).
+    Randomly flip pixels in binary images.
 
     Args:
         images:     Tensor of shape (N, C, H, W) or (C, H, W), values in [0, 1]

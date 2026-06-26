@@ -1,3 +1,5 @@
+"""Build LPBF NIR window dataset from raw recordings."""
+
 from pathlib import Path
 import json
 import numpy as np
@@ -85,7 +87,6 @@ def crop_frame(frame, crop_size, threshold_ratio=0.7):
         raise ValueError(f"Unexpected cropped shape: {cropped.shape}")
 
     return cropped
-
 
 
 def preprocess_nir_data(nir_data, crop_size):

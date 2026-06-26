@@ -1,28 +1,5 @@
 #!/usr/bin/env python3
-"""
-benchmark_run.py – run selected classifiers across noise levels and save
-per-method result CSV files.
-
-Each method's results are appended to  benchmark/<method>.csv
-so you can re-run a single method without losing other methods' data.
-
-Usage
------
-    # Run all methods (default noise levels, 5 runs each)
-    nohup python -u benchmark_run.py > benchmark_run.log 2>&1 &
-
-    # Train all models first, then run benchmark
-    python benchmark_run.py --train
-
-    # Run only nn and kalman
-    python benchmark_run.py --methods nn kalman
-
-    # Custom noise and run count
-    python benchmark_run.py --noise 0 0.1 0.2 --n-runs 3
-
-    # Quick smoke-test
-    python benchmark_run.py --methods nn --n-runs 1 --noise 0
-"""
+"""Run classifiers across noise levels and write benchmark CSV files."""
 
 import argparse
 import csv
@@ -34,9 +11,9 @@ import time
 
 import numpy as np
 
-# ─────────────────────────────────────────────────────────────────────────────
+
 # Configuration
-# ─────────────────────────────────────────────────────────────────────────────
+
 
 DEFAULT_NOISE  = [
     0.0, 0.1, 0.2, 0.3, 0.4, 0.5,
@@ -66,9 +43,9 @@ TRAIN_SCRIPTS = [
     "method/deepbayes_train.py",
 ]
 
-# ─────────────────────────────────────────────────────────────────────────────
+
 # Helpers
-# ─────────────────────────────────────────────────────────────────────────────
+
 
 _ACC_RE   = re.compile(r"Accuracy:\s+([\d.]+)")
 _COV_RE   = re.compile(r"Coverage\s+\(@75%\):\s+([\d.]+)")
@@ -124,9 +101,8 @@ def next_run_index(path: str, method: str, flip: float) -> int:
     return max_run + 1
 
 
-# ─────────────────────────────────────────────────────────────────────────────
 # Main
-# ─────────────────────────────────────────────────────────────────────────────
+
 
 def main():
     parser = argparse.ArgumentParser(

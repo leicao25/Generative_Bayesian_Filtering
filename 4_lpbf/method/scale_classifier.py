@@ -1,15 +1,4 @@
-"""
-Generative classification via maximum ELBO over candidate classes on LPBF test data:
-
-    y_hat = argmax_c ELBO(x, c)
-
-Uses ScaleConditionalVAE (shallow architecture from scale_train).
-Deterministic z = mu from the encoder. Standard ELBO with beta=0.9 by default.
-
-Usage:
-    python scale_classifier.py
-    python scale_classifier.py --model-path outputs/scale_train/final_model.pt
-"""
+"""SCALE baseline: class selection by maximum ELBO."""
 
 from __future__ import annotations
 
@@ -129,10 +118,7 @@ def create_test_loader(
 
 
 def elbo_scores(model: ScaleConditionalVAE, x: torch.Tensor, beta: float = 0.9) -> torch.Tensor:
-    """
-    Per-sample ELBO score for every class (higher = more likely).
-    Uses deterministic z = mu.
-    """
+    """Compute per-sample ELBO score for every class."""
     batch_size = x.size(0)
     num_classes = model.num_classes
     device = x.device

@@ -1,13 +1,4 @@
-"""
-Evaluate a trained CNN1DClassifier on the MIT-BIH test split.
-
-Outputs
--------
-  - Per-class precision / recall / F1  (complement to utils metrics)
-  - Accuracy, Brier score, ECE, Coverage  (via utils.compute_and_print_metrics)
-  - dataset/confusion_matrix.png   (counts  +  row-normalised side-by-side)
-  - results/nn_classification_result.txt  (one appended line per run)
-"""
+"""Evaluate trained CNN classifier."""
 
 import argparse
 import os
@@ -27,16 +18,12 @@ from utils import compute_and_print_metrics, add_gaussian_noise
 DEFAULT_MODEL = os.path.join("models", "ecg_nn_epoch500.pt")
 
 
-# ── Model loading ─────────────────────────────────────────────────────────────
-
 def load_model(model_path: str, device: torch.device) -> CNN1DClassifier:
     model = CNN1DClassifier(num_classes=NUM_CLASSES).to(device)
     model.load_state_dict(torch.load(model_path, map_location=device))
     model.eval()
     return model
 
-
-# ── Inference ─────────────────────────────────────────────────────────────────
 
 def run_inference(
     model: CNN1DClassifier,
@@ -69,8 +56,6 @@ def run_inference(
 
     return torch.cat(all_probs, dim=0), torch.cat(all_labels, dim=0), misclass_counter
 
-
-# ── Per-class F1 (supplement to utils metrics) ───────────────────────────────
 
 def print_per_class_f1(probs: torch.Tensor, labels: torch.Tensor) -> dict:
     """Compute and print per-class precision / recall / F1.
@@ -108,8 +93,6 @@ def print_per_class_f1(probs: torch.Tensor, labels: torch.Tensor) -> dict:
     return per_class, macro_f1, weighted_f1
 
 
-# ── Confusion matrix ──────────────────────────────────────────────────────────
-
 def build_confusion_matrix(probs: torch.Tensor, labels: torch.Tensor) -> np.ndarray:
     preds = probs.argmax(dim=1).numpy()
     labs  = labels.numpy()
@@ -120,7 +103,7 @@ def build_confusion_matrix(probs: torch.Tensor, labels: torch.Tensor) -> np.ndar
 
 
 def plot_confusion_matrix(cm: np.ndarray, save_path: str) -> None:
-    """Side-by-side: raw counts  |  row-normalised (= per-class recall)."""
+    """Build confusion matrix with raw counts and row-normalised view."""
     cm_norm = cm.astype(float) / cm.sum(axis=1, keepdims=True).clip(min=1)
 
     fig, axes = plt.subplots(1, 2, figsize=(14, 5.5))
@@ -155,8 +138,6 @@ def plot_confusion_matrix(cm: np.ndarray, save_path: str) -> None:
     print(f"Confusion matrix saved → {save_path}")
 
 
-# ── Main ──────────────────────────────────────────────────────────────────────
-
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Evaluate CNN1DClassifier on MIT-BIH test set"
@@ -165,8 +146,7 @@ def main() -> None:
     parser.add_argument("--data",       type=str,   default="dataset/mitbih_test.npz")
     parser.add_argument("--batch-size", type=int,   default=1024)
     parser.add_argument("--noise-std",  type=float, default=0.4,
-                        help="Std of Gaussian noise added to z-score normalised beats "
-                             "(0 = no noise).  E.g. 0.1 ≈ 10%% of 1σ amplitude.")
+                        help="Standard deviation of Gaussian noise added to normalised beats.")
     args = parser.parse_args()
 
     if not os.path.isfile(args.model):
@@ -191,19 +171,15 @@ def main() -> None:
         model, test_loader, device, noise_std=args.noise_std
     )
 
-    # ── Standard metrics (accuracy / Brier / ECE / Coverage) via utils ───────
     print("\n── Standard metrics ─────────────────────────────────────────")
     m = compute_and_print_metrics(probs, labels, misclass_counter)
 
-    # ── Per-class precision / recall / F1 (utils does not provide these) ─────
     print("\n── Per-class metrics ────────────────────────────────────────")
     per_class, macro_f1, weighted_f1 = print_per_class_f1(probs, labels)
 
-    # ── Confusion matrix ──────────────────────────────────────────────────────
     cm = build_confusion_matrix(probs, labels)
     plot_confusion_matrix(cm, os.path.join("results", "nn_confusion_matrix.png"))
 
-    # ── Persist summary ───────────────────────────────────────────────────────
     os.makedirs("results", exist_ok=True)
     result_path = os.path.join("results", "nn_classification_result.txt")
     with open(result_path, "a") as f:

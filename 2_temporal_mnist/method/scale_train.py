@@ -1,17 +1,4 @@
-"""
-Train a conditional VAE with standard ELBO objective (not beta-VAE):
-    loss = sum MSE(recon, x) + KL(q(z|x,c) || p(z))
-Architecture: cvae_train.CVAE, MSE reconstruction for consistency with scale_classifier.
-
-Outputs:
-  models/scale_last.pt  — weights after the final epoch only (no best-checkpoint save)
-
-Figures / metrics use scale_* prefixes so cvae_train outputs are not overwritten.
-
-Usage:
-    python scale_train.py
-    python scale_train.py --epochs 500
-"""
+"""Train conditional VAE for SCALE baseline."""
 
 import argparse
 import os
@@ -27,7 +14,7 @@ from cvae_train import CVAE, TemporalMNISTDataset, one_hot
 
 
 def loss_function_mse(recon_x, x, mu, logvar):
-    """Standard CVAE ELBO loss (single batch scalar): MSE sum + KL sum."""
+    """Standard CVAE ELBO loss for one batch."""
     mse = F.mse_loss(recon_x.view(-1, 784), x.view(-1, 784), reduction="sum")
     kld = -0.5 * torch.sum(1 + logvar - mu.pow(2) - logvar.exp())
     return mse + kld

@@ -1,36 +1,4 @@
-"""
-CVAE Bayes classifier for MIT-BIH AAMI ECG beats.
-
-Classification algorithm (gradient-based variational inference)
----------------------------------------------------------------
-For each test beat x, n_sample parallel "particles" are optimised jointly:
-
-  1. Initialise:
-       pseudolabel_logits  ∈ ℝ^(bs*n_sample × class_size)   (learnable soft labels)
-       z                   ∈ ℝ^(bs*n_sample × latent_size)   (initialised from encoder)
-
-  2. Iterate n_steps of AdamW:
-       c̃ = softmax(pseudolabel_logits)
-       x̂ = decode(z, c̃)
-       loss = MSE(x̂, x_rep) + z_prior_lambda * 0.5*‖z‖² * (1 + noise_std²)
-       backward + step
-       Add annealed Gaussian perturbations to logits and z
-
-  3. Average softmax(pseudolabel_logits) over n_sample → class probabilities
-
-Outputs
--------
-  - Per-class precision / recall / F1
-  - Accuracy / Brier / ECE / Coverage  (via utils.compute_and_print_metrics)
-  - results/cvae_confusion_matrix.png
-  - results/cvae_classification_result.txt
-
-Usage
------
-    python cvae_classifier.py
-    python cvae_classifier.py --n-sample 20 --n-steps 300
-    python cvae_classifier.py --noise-std 0.1
-"""
+"""CVAE Bayes classifier."""
 
 import argparse
 import os
@@ -51,8 +19,6 @@ from utils import add_gaussian_noise, compute_and_print_metrics
 DEFAULT_MODEL = os.path.join("models", "cvae_best.pt")
 
 
-# ── Model loading ─────────────────────────────────────────────────────────────
-
 def load_model(model_path: str, latent_size: int,
                device: torch.device) -> CVAE:
     model = CVAE(signal_len=280, latent_size=latent_size,
@@ -61,8 +27,6 @@ def load_model(model_path: str, latent_size: int,
     model.eval()
     return model
 
-
-# ── Classification ────────────────────────────────────────────────────────────
 
 def classification(
     model:          CVAE,
@@ -168,8 +132,6 @@ def classification(
     )
 
 
-# ── Per-class F1 ──────────────────────────────────────────────────────────────
-
 def print_per_class_f1(
     probs:  torch.Tensor,
     labels: torch.Tensor,
@@ -201,8 +163,6 @@ def print_per_class_f1(
     print(f"  Weighted F1 : {weighted_f1:.4f}")
     return per_class, macro_f1, weighted_f1
 
-
-# ── Confusion matrix ──────────────────────────────────────────────────────────
 
 def plot_confusion_matrix(
     probs:     torch.Tensor,
@@ -246,8 +206,6 @@ def plot_confusion_matrix(
     fig.savefig(save_path, dpi=150, bbox_inches="tight")
     print(f"Confusion matrix saved → {save_path}")
 
-
-# ── Main ──────────────────────────────────────────────────────────────────────
 
 def main() -> None:
     parser = argparse.ArgumentParser(

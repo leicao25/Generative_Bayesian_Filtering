@@ -1,12 +1,4 @@
-"""
-Plot real vs GBF-generative-model beat samples by AAMI class.
-
-Layout: 2 rows × 5 columns
-  Row 1 — 3 random real beats per class from the training NPZ (raw MLII segments)
-  Row 2 — 3 beats per class sampled from the CVAE decoder  z ~ N(0,I),  c = one-hot(y)
-
-Output: figures/beat_samples_real_vs_gen.png  and  .pdf  (default)
-"""
+"""Plot real vs generative ECG beat samples by AAMI class."""
 
 from __future__ import annotations
 
@@ -87,7 +79,7 @@ def generate_beats(
     seed: int,
     device: torch.device,
 ) -> dict[int, list[np.ndarray]]:
-    """Sample beats from the CVAE prior: decode(z, one_hot(y)), z ~ N(0, I)."""
+    """Sample beats from the CVAE decoder."""
     gen = torch.Generator(device=device)
     gen.manual_seed(seed)
 

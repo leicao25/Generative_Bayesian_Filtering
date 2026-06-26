@@ -1,16 +1,4 @@
-"""
-DeepBayes GBZ (model F) for LPBF 3D volumes.
-
-  Encoder q(z|x,y): 3D CNN(x) → features, FC([features, y]) → (mu, logvar)
-  Decoder p(x|z):   3D deconv (same backbone as cvae_train decoder, z only)
-  Classifier p(y|z): MLP(z) → logits
-
-Training objective (per batch sum, normalized by dataset size):
-  L = MSE(recon, x) + CE(logit_y, y) + beta * KL
-
-Outputs:
-  outputs/deepbayes_train/final_model.pt
-"""
+"""Train DeepBayes GBZ model."""
 
 from __future__ import annotations
 

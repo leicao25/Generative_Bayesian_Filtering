@@ -1,40 +1,4 @@
-"""
-Generative Bayesian Filter (GBF) for MIT-BIH AAMI ECG beat sequences.
-
-Combines the CVAE observation model (cvae_train.py) with a Bayesian filter
-that propagates beliefs beat-by-beat within each patient record.
-
-Algorithm (per beat t, across all active records in parallel)
--------------------------------------------------------------
-  1. Predict  : c_prior = normalise( c_{t-1} @ A )
-                (A is the empirical transition matrix from the training NPZ)
-
-  2. Update   : gradient descent on [pseudolabel_logits, z] for n_steps steps
-                Initialise  pseudolabel_logits = log(c_prior)  (warm-start from prior)
-                            z ~ q(z | x, c_prior)
-                Minimise:   MSE(decode(z, softmax(logits)), x)
-                          + z_prior_lambda * 0.5*||z||²  * (1 + noise_std²)
-                          + prior_lambda   * H(c_prior, softmax(logits)) * (1 + noise_std²)
-                Perturb both tensors with annealed Gaussian noise each step.
-
-  3. Posterior: c_t = mean over n_sample particles of softmax(pseudolabel_logits)
-
-All test records are processed in parallel at each shared timestep t.
-Records shorter than max_len simply stop contributing after their last beat.
-
-Outputs
--------
-  - Per-class precision / recall / F1
-  - Accuracy / Brier / ECE / Coverage  (via utils.compute_and_print_metrics)
-  - results/gbf_confusion_matrix.png
-  - results/gbf_classification_result.txt
-
-Usage
------
-    python gbf_classifier.py
-    python gbf_classifier.py --noise-std 0.1
-    python gbf_classifier.py --n-steps 100 --n-sample 8
-"""
+"""Generative Bayesian Filter: CVAE measurement update with transition-matrix prediction."""
 
 import argparse
 import os
@@ -57,8 +21,6 @@ DEFAULT_TEST  = "dataset/mitbih_test.npz"
 DEFAULT_TRAIN = "dataset/mitbih_train.npz"
 
 
-# ── Model loading ─────────────────────────────────────────────────────────────
-
 def load_model(model_path: str, latent_size: int,
                device: torch.device) -> CVAE:
     model = CVAE(signal_len=280, latent_size=latent_size,
@@ -67,8 +29,6 @@ def load_model(model_path: str, latent_size: int,
     model.eval()
     return model
 
-
-# ── Data loading ──────────────────────────────────────────────────────────────
 
 def load_sequences(npz_path: str) -> tuple[list, list, list]:
     """
@@ -98,14 +58,10 @@ def load_sequences(npz_path: str) -> tuple[list, list, list]:
     return beat_seqs, label_seqs, records
 
 
-# ── Transition matrix ─────────────────────────────────────────────────────────
-
 def load_transition_matrix(train_npz: str) -> np.ndarray:
     """Return (NUM_CLASSES, NUM_CLASSES) empirical matrix from training NPZ."""
     return np.load(train_npz, allow_pickle=True)["T"].astype(np.float64)
 
-
-# ── Bayesian prediction step ──────────────────────────────────────────────────
 
 def bayesian_predict(A: torch.Tensor, c_prev: torch.Tensor) -> torch.Tensor:
     """
@@ -119,8 +75,6 @@ def bayesian_predict(A: torch.Tensor, c_prev: torch.Tensor) -> torch.Tensor:
     c_prior = c_prior.clamp_min(0)
     return c_prior / c_prior.sum(dim=1, keepdim=True).clamp_min(1e-12)
 
-
-# ── CVAE observation update ───────────────────────────────────────────────────
 
 def cvae_update(
     model:          CVAE,
@@ -200,8 +154,6 @@ def cvae_update(
     return posterior
 
 
-# ── GBF over all test records ─────────────────────────────────────────────────
-
 def run_gbf(
     model:          CVAE,
     beat_seqs:      list[np.ndarray],
@@ -241,7 +193,6 @@ def run_gbf(
         if not active:
             break
 
-        # ── Build observation batch  (K, 1, 280) ─────────────────────────────
         obs_batch = torch.from_numpy(
             np.stack([beat_seqs[r][t] for r in active], axis=0)
         ).to(device)                                               # (K, 1, 280)
@@ -249,13 +200,11 @@ def run_gbf(
         if noise_std > 0.0:
             obs_batch = add_gaussian_noise(obs_batch, noise_std)
 
-        # ── Bayesian predict  (K, C) ──────────────────────────────────────────
         c_prior_batch = bayesian_predict(
             A,
             torch.cat([beliefs[r] for r in active], dim=0),       # (K, C)
         )
 
-        # ── CVAE update  (K, C) ───────────────────────────────────────────────
         c_new = cvae_update(
             model, obs_batch, c_prior_batch,
             n_sample=n_sample, n_steps=n_steps,
@@ -266,7 +215,6 @@ def run_gbf(
             z_lr=z_lr, logit_lr=logit_lr,
         )
 
-        # ── Update beliefs and record results ─────────────────────────────────
         truth_batch = torch.tensor([label_seqs[r][t] for r in active], dtype=torch.long)
         all_probs_list.append(c_new.cpu())
         all_labels_list.append(truth_batch)
@@ -278,7 +226,6 @@ def run_gbf(
             if true_lbl != pred_lbl:
                 misclass_counter[(true_lbl, pred_lbl)] += 1
 
-        # ── Progress ──────────────────────────────────────────────────────────
         if (t + 1) % 200 == 0:
             sofar_probs  = torch.cat(all_probs_list,  dim=0)
             sofar_labels = torch.cat(all_labels_list, dim=0)
@@ -290,8 +237,6 @@ def run_gbf(
     all_labels = torch.cat(all_labels_list, dim=0)   # (N_total,)
     return all_probs, all_labels, misclass_counter
 
-
-# ── Per-class F1 ──────────────────────────────────────────────────────────────
 
 def print_per_class_f1(
     probs:  torch.Tensor,
@@ -324,8 +269,6 @@ def print_per_class_f1(
     print(f"  Weighted F1 : {weighted_f1:.4f}")
     return per_class, macro_f1, weighted_f1
 
-
-# ── Confusion matrix ──────────────────────────────────────────────────────────
 
 def plot_confusion_matrix(
     probs:     torch.Tensor,
@@ -370,8 +313,6 @@ def plot_confusion_matrix(
     print(f"Confusion matrix saved → {save_path}")
 
 
-# ── Main ──────────────────────────────────────────────────────────────────────
-
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Generative Bayesian Filter — CVAE + transition matrix  (MIT-BIH AAMI)"
@@ -411,7 +352,6 @@ def main() -> None:
 
     model = load_model(args.model, args.latent, device)
 
-    # ── Load test sequences ───────────────────────────────────────────────────
     print(f"\nLoading test sequences from {args.data} ...")
     beat_seqs, label_seqs, records = load_sequences(args.data)
     total_beats = sum(len(s) for s in beat_seqs)
@@ -420,13 +360,11 @@ def main() -> None:
         print(f"  Record {rec:3d} : {len(beat_seqs[r]):,} beats")
     print(f"Total beats    : {total_beats:,}")
 
-    # ── Load transition matrix from training NPZ ──────────────────────────────
     print(f"\nLoading transition matrix from {args.train_data} ...")
     A_np = load_transition_matrix(args.train_data)
     print(f"A:\n{np.round(A_np, 4)}")
     A = torch.from_numpy(A_np).float().to(device)
 
-    # ── Run GBF ───────────────────────────────────────────────────────────────
     print("\nRunning GBF ...")
     all_probs, all_labels, misclass_counter = run_gbf(
         model, beat_seqs, label_seqs, records, A, device,
@@ -441,7 +379,6 @@ def main() -> None:
         logit_lr=args.logit_lr,
     )
 
-    # ── Metrics ───────────────────────────────────────────────────────────────
     print("\n── Standard metrics ─────────────────────────────────────────")
     m = compute_and_print_metrics(all_probs, all_labels, misclass_counter)
 

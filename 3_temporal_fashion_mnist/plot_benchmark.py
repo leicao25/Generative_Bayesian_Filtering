@@ -1,17 +1,5 @@
 #!/usr/bin/env python3
-"""
-plot_benchmark.py – plot Accuracy and Coverage (@75%) only for FashionMNIST
-temporal benchmark results (Gaussian noise std from benchmark_run.py).
-
-Styling matches benchmark_summary.py (colors, markers, legend, layout).
-
-Usage
------
-    python plot_benchmark.py
-    python plot_benchmark.py --in-dir benchmark
-    python plot_benchmark.py --methods nn gbf kalman
-    python plot_benchmark.py --out-prefix figures/acc_cov_fashionmnist
-"""
+"""Plot accuracy and coverage from benchmark results."""
 
 import argparse
 import os

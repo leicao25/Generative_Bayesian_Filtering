@@ -1,30 +1,4 @@
-"""
-Kalman filter classifier for temporal MNIST — no neural network.
-
-Images are flattened to y_t in R^784 and used directly as observations.
-Belief state x_t is a length-C column (not necessarily ≥0). With A[i,j]=P(j|i)
-from training (rows of Z_curr @ A ≈ Z_next), the Markov mean is A^T x:
-  x_t = A^T x_{t-1} + w_t   (state transition,  w ~ N(0, Q))
-  y_t = H x_t + v_t         (observation,       v ~ N(0, sigma^2 * I))
-
-All parameters estimated from training data only:
-  H (784x4): class-conditional mean images (OLS with one-hot inputs)
-  sigma^2:   mean within-class pixel variance
-  A (4x4):   transition matrix — LS solution min ||Z_curr A - Z_next||_F (one-hot rows)
-  Q (C×C):   process noise — empirical Cov of residual z_{t+1} - A^T z_t (one-hot labels)
-
-Standard Kalman update:
-  S = H P_prior H^T + R                 (784x784)
-  K = P_prior H^T S^{-1}               (4x784)
-
-Efficient implementation (same math): precompute H^T H, then
-  K = (P^{-1} + H^T R^{-1} H)^{-1} H^T R^{-1}
-with only C×C inverses — avoids building S^{-1} on R^{784×784}.
-
-Usage:
-    python kalman.py
-    python kalman.py --flip-ratio 0.2
-"""
+"""Kalman filter baseline for temporal sequences."""
 
 import argparse
 import os
@@ -67,14 +41,8 @@ def load_train_sequences(train_path, flip_ratio=0.0):
     return flat_images, flat_labels, seq_labels
 
 
-
-
 def estimate_H_and_sigma2(images, labels, num_classes):
-    """
-    Learn H (784 x num_classes) via OLS with one-hot inputs.
-    Reduces to class-conditional means: H[:,c] = mean image of class c.
-    sigma^2 = mean within-class pixel variance.
-    """
+    """Estimate observation matrix and observation noise variance."""
     obs_dim = images.shape[1]
     H = np.zeros((obs_dim, num_classes))
     for c in range(num_classes):
@@ -85,20 +53,7 @@ def estimate_H_and_sigma2(images, labels, num_classes):
 
 
 def estimate_A_least_squares(seq_labels, num_classes):
-    """
-    Estimate transition matrix A by Frobenius least squares.
-
-    Stack all training transitions as one-hot rows Z_curr, Z_next ∈ R^{M×C}
-    and solve
-        min_A ||Z_curr A - Z_next||_F^2
-    via numpy.linalg.lstsq(Z_curr, Z_next), which implements the normal-equation
-    solution (minimum Frobenius norm residual).
-
-    If state i never appears as a transition origin, row i of A is not identified;
-    those rows are set to uniform 1/C.
-
-    seq_labels: list/array of sequences, each shape (T,) integer labels in [0, C).
-    """
+    """Estimate transition matrix from training label sequences."""
     rows_curr = []
     rows_next = []
     for seq in seq_labels:
@@ -127,15 +82,7 @@ def estimate_A_least_squares(seq_labels, num_classes):
 
 
 def estimate_Q_full(seq_labels, A, eps=1e-8):
-    """
-    Full process noise covariance Q (C×C) from training label transitions.
-
-    One-hot z_t; predicted next mean A.T @ z_t (A[i,j] = P(next=j | current=i)).
-    Residual r = z_{t+1} - A.T @ z_t. Q = Cov(r) over all consecutive pairs.
-
-    seq_labels: (N, T) int
-    A:          (C, C)
-    """
+    """Estimate process noise covariance from label-transition residuals."""
     C = A.shape[0]
     residuals = []
     for seq in seq_labels:
@@ -157,16 +104,7 @@ def estimate_Q_full(seq_labels, A, eps=1e-8):
 
 
 def kalman_filter_sequence(images_seq, A, H, sigma2, Q, x0, P0, ridge=1e-10):
-    """
-    Kalman filter on one sequence.
-
-    Uses Woodbury / information form so each step only solves C×C systems:
-      K = P H^T (H P H^T + sigma^2 I)^{-1}
-        = (P^{-1} + (1/sigma^2) H^T H)^{-1} H^T / sigma^2
-    Precompute H^T H once (C,C). No 784×784 inverse.
-
-    images_seq: (T, 784)
-    """
+    """Run Kalman filter on one image sequence."""
     T = images_seq.shape[0]
     C = A.shape[0]
     I_c = np.eye(C)
@@ -177,7 +115,7 @@ def kalman_filter_sequence(images_seq, A, H, sigma2, Q, x0, P0, ridge=1e-10):
     states = np.zeros((T, C))
 
     for t in range(T):
-        # Must match estimate_Q_full: pred_next = A.T @ z for one-hot z.
+
         x_prior = A.T @ x
         P_prior = A.T @ P @ A + Q
 
@@ -192,7 +130,6 @@ def kalman_filter_sequence(images_seq, A, H, sigma2, Q, x0, P0, ridge=1e-10):
         states[t] = x
 
     return states
-
 
 
 def main():

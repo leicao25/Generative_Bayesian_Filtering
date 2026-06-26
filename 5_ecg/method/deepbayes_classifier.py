@@ -1,25 +1,4 @@
-"""
-DeepBayes GBZ (model F) — IS-ELBO Bayes classifier on MIT-BIH AAMI test set.
-
-Classification rule:
-  For each class c ∈ {N, S, V, F, Q}:
-    ELBO_c(x) = E_{z~q(z|x,y_c)}[ log p(x|z) + log p(y_c|z) - log q(z|x,y_c) + log p(z) ]
-              ≈ logsumexp_k(w_k) - log K           (K importance samples)
-  Predict: ŷ = argmax_c  ELBO_c(x)
-
-Outputs
--------
-  - Per-class precision / recall / F1
-  - Accuracy / Brier / ECE / Coverage  (via utils.compute_and_print_metrics)
-  - results/deepbayes_confusion_matrix.png
-  - results/deepbayes_classification_result.txt
-
-Usage
------
-    python deepbayes_classifier.py
-    python deepbayes_classifier.py --K 20 --noise-std 0.1
-    python deepbayes_classifier.py --model models/deepbayes_epoch300.pt
-"""
+"""DeepBayes GBZ Bayes classifier."""
 
 import argparse
 import os
@@ -40,8 +19,6 @@ from utils import add_gaussian_noise, compute_and_print_metrics
 DEFAULT_MODEL = os.path.join("models", "deepbayes_epoch500.pt")
 
 
-# ── Model loading ─────────────────────────────────────────────────────────────
-
 def load_model(model_path: str, latent_size: int,
                dim_h: int, device: torch.device) -> GBZ:
     model = GBZ(class_size=NUM_CLASSES, latent_size=latent_size,
@@ -50,8 +27,6 @@ def load_model(model_path: str, latent_size: int,
     model.eval()
     return model
 
-
-# ── IS-ELBO scoring ───────────────────────────────────────────────────────────
 
 def elbo_per_class(
     model:  GBZ,
@@ -100,8 +75,6 @@ def elbo_per_class(
     return elbo                                                         # (N,)
 
 
-# ── Inference ─────────────────────────────────────────────────────────────────
-
 def classification(
     model:      GBZ,
     test_loader: DataLoader,
@@ -119,7 +92,6 @@ def classification(
         if noise_std > 0.0:
             x = add_gaussian_noise(x, noise_std)
 
-        # Score each class  →  (B, class_size)
         elbos = torch.stack(
             [elbo_per_class(model, x, c, K, device)
              for c in range(model.class_size)],
@@ -146,8 +118,6 @@ def classification(
         misclass_counter,
     )
 
-
-# ── Per-class F1 ──────────────────────────────────────────────────────────────
 
 def print_per_class_f1(
     probs:  torch.Tensor,
@@ -180,8 +150,6 @@ def print_per_class_f1(
     print(f"  Weighted F1 : {weighted_f1:.4f}")
     return per_class, macro_f1, weighted_f1
 
-
-# ── Confusion matrix ──────────────────────────────────────────────────────────
 
 def plot_confusion_matrix(
     probs:     torch.Tensor,
@@ -225,8 +193,6 @@ def plot_confusion_matrix(
     fig.savefig(save_path, dpi=150, bbox_inches="tight")
     print(f"Confusion matrix saved → {save_path}")
 
-
-# ── Main ──────────────────────────────────────────────────────────────────────
 
 def main() -> None:
     parser = argparse.ArgumentParser(

@@ -1,3 +1,5 @@
+"""Train CNN classifier."""
+
 import os
 
 import torch
@@ -22,7 +24,6 @@ class CNNClassifier(nn.Module):
         h = F.relu(self.conv1(x))
         h = F.relu(self.conv2(h))
         return self.fc(self.flatten(h))
-
 
 
 def main():

@@ -1,20 +1,4 @@
-"""
-Kalman filter classifier for LPBF temporal sequences — no neural network.
-
-Each plate (sample_id) is one sequence of 3D NIR windows in time order.
-Windows are flattened to y_t in R^D and used as observations.
-
-Belief state x_t in R^C (C=2 for LPBF binary labels):
-  x_t = A^T x_{t-1} + w_t   (state transition,  w ~ N(0, Q))
-  y_t = H x_t + v_t         (observation,       v ~ N(0, sigma^2 * I))
-
-Parameters estimated from training sample_ids only (default 1–65).
-Test on selected sample_ids (default: utils.DEFAULT_TEST_SAMPLE_IDS).
-
-Usage:
-    python kalman.py
-    python kalman.py --noise-amplitude 0.1
-"""
+"""Kalman filter baseline for temporal sequences."""
 
 from __future__ import annotations
 
