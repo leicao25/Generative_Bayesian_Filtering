@@ -6,10 +6,9 @@ The repository contains:
 - `1_gaussian_mixture/` — CVAE vs. discriminative baseline on a synthetic Gaussian-mixture case study.
 - `2_temporal_mnist/` — Temporal MNIST (4 states, pixel-flip noise); 
 - `3_temporal_fashion_mnist/` — Temporal Fashion-MNIST (5 states, Gaussian noise); 
-- `4_lpbf/` — LPBF additive-manufacturing pore detection from NIR sensor streams.
-- `5_ecg/` — MIT-BIH heartbeat classification into AAMI categories from sequential ECG beats.
+- `4_ecg/` — MIT-BIH heartbeat classification into AAMI categories from sequential ECG beats.
 
-Each temporal experiment under `2_`–`5_` includes `method/` baselines we compare against: NN, CVAE, Kalman, HMMNN, SCALE, and DeepBayes. See each subdirectory for data preparation, training, and evaluation instructions.
+Each temporal experiment under `2_`–`4_` includes `method/` baselines we compare against: NN, CVAE, Kalman, HMMNN, SCALE, and DeepBayes. See each subdirectory for data preparation, training, and evaluation instructions.
 
 ## Repository layout
 
@@ -43,13 +42,7 @@ Generative_Bayesian_Filtering/
 │   ├── benchmark_run.py
 │   ├── benchmark_summary.py
 │   └── plot_benchmark.py
-├── 4_lpbf/                                 # Section 5.1: LPBF manufacturing pore monitoring (NIR streams)
-│   ├── dataset_generation.py               # NIR ROI cropping + X-ray labels 
-│   ├── cvae_sample_visualization.py        # real vs. CVAE generated NIR frames
-│   ├── method/                             # GBF + baselines
-│   ├── benchmark_run.py
-│   └── benchmark_summary.py
-└── 5_ecg/                                  # Section 5.2: MIT-BIH heartbeat classification (AAMI, 5 classes)
+└── 4_ecg/                                  # Section 5.2: MIT-BIH heartbeat classification (AAMI, 5 classes)
     ├── data_load.py                        # download MIT-BIH via kagglehub
     ├── data_check.py                       # sanity-check raw records
     ├── dataset_generation.py               # beat segmentation → train/test .pt + transition matrix estimation
@@ -61,7 +54,7 @@ Generative_Bayesian_Filtering/
 
 ## How to run the experiments
 
-**Requirements:** Python 3.10+, PyTorch, torchvision, numpy, scipy, matplotlib. Experiment `5_ecg` additionally needs `kagglehub` for data download.
+**Requirements:** Python 3.10+, PyTorch, torchvision, numpy, scipy, matplotlib. Experiment `4_ecg` additionally needs `kagglehub` for data download.
 
 All commands below are run from the corresponding experiment directory (e.g. `cd 2_temporal_mnist`).
 
@@ -74,11 +67,11 @@ python cvae_classifier.py && python cnn_classifier.py
 python plot_posterior.py
 ```
 
-**Experiments 2–5** (temporal benchmarks; same workflow):
+**Experiments 2–4** (temporal benchmarks; same workflow):
 
 ```bash
 # 1. Prepare data
-python dataset_generation.py          # 5_ecg: run data_load.py first
+python dataset_generation.py          # 4_ecg: run data_load.py first
 
 # 2. Train models (CVAE required for GBF)
 python method/cvae_train.py
