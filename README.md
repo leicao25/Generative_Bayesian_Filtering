@@ -1,6 +1,6 @@
 # Generative Bayesian Filtering 
 
-We propose Generative Bayesian Filtering (GBF), a filtering framework that utilizes pretrained conditional generative model as observations model. Technique details could be refered as: "link of paper" 
+We propose Generative Bayesian Filtering (GBF), a filtering framework that utilizes pretrained conditional generative model as observations model.
 
 The repository contains:
 - `1_gaussian_mixture/` — CVAE vs. discriminative baseline on a synthetic Gaussian-mixture case study.
@@ -55,6 +55,19 @@ Generative_Bayesian_Filtering/
 ## How to run the experiments
 
 **Requirements:** Python 3.10+, PyTorch, torchvision, numpy, scipy, matplotlib. Experiment `4_ecg` additionally needs `kagglehub` for data download.
+
+### One-click reproduction
+
+Each experiment folder provides `run_experiment_boc.py`, which runs the full pipeline (data → training → benchmark → summary/plots) with a single command:
+
+```bash
+cd 2_temporal_mnist
+python run_experiment_boc.py
+```
+
+> **Note:** the full pipeline trains all models and runs the complete benchmark sweep. A **GPU is required** for the training and benchmark steps to finish in reasonable time. `4_ecg` also needs a configured Kaggle account for data download, and `4_lpbf` needs the (non-public) LPBF dataset placed under `dataset/` first.
+
+### Manual steps
 
 All commands below are run from the corresponding experiment directory (e.g. `cd 2_temporal_mnist`).
 
