@@ -65,7 +65,7 @@ cd 2_temporal_mnist
 python run_experiment_boc.py
 ```
 
-> **Note:** the full pipeline trains all models and runs the complete benchmark sweep. A **GPU is required** for the training and benchmark steps to finish in reasonable time. `4_ecg` also needs a configured Kaggle account for data download, and `4_lpbf` needs the (non-public) LPBF dataset placed under `dataset/` first.
+> **Note:** the full pipeline trains all models and runs the complete benchmark sweep. A **GPU is required** for the training and benchmark steps to finish in reasonable time. `4_ecg` also needs a configured Kaggle account for data download.
 
 ### Manual steps
 
